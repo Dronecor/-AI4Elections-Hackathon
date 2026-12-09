@@ -33,11 +33,15 @@ except Exception as e:
 app = FastAPI(title="Result Trail — Integrated Platform", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
+# Ensure static dirs exist before mount (Render starts from empty disk)
+for _d in ("uploads", "outputs"):
+    Path(_d).mkdir(parents=True, exist_ok=True)
+
 # Templates and static
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
-# Mount uploads and outputs as static for image viewing (protected in prod, open for demo)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
-app.mount("/outputs", StaticFiles(directory="outputs"), name="outputs")
+# check_dir=False lets the service start even if the disk is not yet mounted
+app.mount("/uploads", StaticFiles(directory="uploads", check_dir=False), name="uploads")
+app.mount("/outputs", StaticFiles(directory="outputs", check_dir=False), name="outputs")
 
 # Routers
 app.include_router(auth_router.router)
