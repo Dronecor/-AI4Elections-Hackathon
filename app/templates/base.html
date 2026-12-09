@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>{% block title %}Result Trail{% endblock %}</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--accent:#0f766e;--bg:#f6f7f9;--card:#fff;--line:#e5e7eb;--muted:#6b7280;--ink:#111827}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui;background:var(--bg);color:var(--ink)}
+.nav{position:sticky;top:0;z-index:10;background:#0f172a;color:#fff;display:flex;gap:12px;align-items:center;padding:10px 18px}
+.nav a{color:#cbd5e1;text-decoration:none;padding:6px 10px;border-radius:8px}
+.nav a.active,.nav a:hover{background:#1e293b;color:#fff}
+.wrap{max-width:1200px;margin:18px auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.btn{background:var(--accent);color:#fff;border:0;padding:9px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5}.input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.muted{color:var(--muted)}.pill{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.err{background:#fee2e2;color:#991b1b}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+#map{height:420px;border-radius:12px;border:1px solid var(--line)}
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="nav">
+  <b style="letter-spacing:.02em">Result Trail</b>
+  <a href="/" id="nav-voter">Voter</a>
+  <a href="/official" id="nav-official">Official</a>
+  <a href="/admin" id="nav-admin">Senior/Admin</a>
+  <a href="/map" id="nav-map">Map</a>
+  <span style="margin-left:auto" id="nav-user" class="muted"></span>
+  <a href="#" onclick="logout()">Logout</a>
+</div>
+<div class="wrap">
+{% block content %}{% endblock %}
+</div>
+<script>
+const token = localStorage.getItem('token');
+function authHeaders(){ const t=localStorage.getItem('token'); return t? {Authorization:'Bearer '+t}: {}; }
+function logout(){ localStorage.removeItem('token'); location.href='/'; }
+async function fetchMe(){
+  const t=localStorage.getItem('token');
+  if(!t) { document.getElementById('nav-user').textContent='guest'; return null; }
+  const r=await fetch('/api/auth/me', {headers: authHeaders()});
+  if(!r.ok){ document.getElementById('nav-user').textContent='guest'; return null; }
+  const u=await r.json(); document.getElementById('nav-user').textContent=u.email+' ('+u.role+')'; return u;
+}
+fetchMe();
+const path=location.pathname;
+if(path.startsWith('/official')) document.getElementById('nav-official').classList.add('active');
+else if(path.startsWith('/admin')) document.getElementById('nav-admin').classList.add('active');
+else if(path.startsWith('/map')) document.getElementById('nav-map').classList.add('active');
+else document.getElementById('nav-voter').classList.add('active');
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

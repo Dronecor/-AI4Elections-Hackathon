@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Voter — Result Trail{% endblock %}
+{% block content %}
+<div class="card">
+  <h2 style="margin:0">Find your polling unit</h2>
+  <div class="muted">Search by state, LGA, ward or code. Then view on map and get directions.</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;margin-top:10px">
+    <select id="state"><option value="">State</option></select>
+    <select id="lga"><option value="">LGA</option></select>
+    <input id="q" class="input" placeholder="Ward, name or code"/>
+    <select id="ward"><option value="">Ward (optional)</option></select>
+    <button class="btn" onclick="search()">Search</button>
+  </div>
+</div>
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin:0">Results</h3>
+    <div id="results" class="muted">No search yet.</div>
+  </div>
+  <div class="card">
+    <div id="map"></div>
+    <div class="muted" style="margin-top:6px">Tap a marker for details and directions.</div>
+  </div>
+</div>
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin:0">Announcements</h3>
+    <div id="ann"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0">Published results</h3>
+    <div id="pub"></div>
+  </div>
+</div>
+<div class="card">
+  <h3 style="margin:0">FAQs</h3>
+  <div id="faqs"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let map, markers=[];
+function initMap(){
+  map=L.map('map').setView([9.08,7.48],6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18, attribution:'© OpenStreetMap'}).addTo(map);
+}
+initMap();
+async function loadStates(){
+  const r=await fetch('/api/polling-units/meta/states');
+  const states=await r.json();
+  const s=document.getElementById('state');
+  states.forEach(st=>{ const o=document.createElement('option'); o.value=st; o.textContent=st; s.appendChild(o); });
+  // also load announcements/faqs/published
+  const [a,f,p]=await Promise.all([fetch('/api/public/announcements').then(r=>r.json()), fetch('/api/public/faqs').then(r=>r.json()), fetch('/api/public/results').then(r=>r.json())]);
+  document.getElementById('ann').innerHTML=a.map(x=>`<div style="border-bottom:1px solid #e5e7eb;padding:8px 0"><b>${x.title}</b><div class="muted">${x.body}</div></div>`).join('')||'<span class="muted">None</span>';
+  document.getElementById('faqs').innerHTML=f.map(x=>`<div style="border-bottom:1px solid #e5e7eb;padding:8px 0"><b>${x.question}</b><div>${x.answer}</div></div>`).join('')||'<span class="muted">None</span>';
+  document.getElementById('pub').innerHTML=p.slice(0,10).map(x=>`<div style="border-bottom:1px solid #e5e7eb;padding:8px 0"><b>${x.pu_code}</b> ${x.pu_name||''} <span class="muted">${x.state}/${x.lga}</span> <span class="pill ok">published</span><div class="muted" style="font-size:12px">${x.created_at||''}</div></div>`).join('')||'<span class="muted">No published results yet</span>';
+}
+loadStates();
+document.getElementById('state').addEventListener('change', async e=>{
+  const l=document.getElementById('lga'); l.innerHTML='<option value="">LGA</option>';
+  if(!e.target.value) return;
+  const r=await fetch('/api/polling-units/meta/lgas?state='+encodeURIComponent(e.target.value));
+  const lgas=await r.json();
+  lgas.forEach(x=>{ const o=document.createElement('option'); o.value=x; o.textContent=x; l.appendChild(o); });
+});
+async function search(){
+  const state=document.getElementById('state').value;
+  const lga=document.getElementById('lga').value;
+  const ward=document.getElementById('ward').value;
+  const q=document.getElementById('q').value;
+  const url=new URL('/api/polling-units', location.origin);
+  if(state) url.searchParams.set('state', state);
+  if(lga) url.searchParams.set('lga', lga);
+  if(ward) url.searchParams.set('ward', ward);
+  if(q) url.searchParams.set('q', q);
+  const r=await fetch(url);
+  const data=await r.json();
+  const el=document.getElementById('results');
+  if(!data.length){ el.innerHTML='<span class="muted">No results</span>'; clearMarkers(); return; }
+  el.innerHTML=data.slice(0,100).map(p=>`<div style="border-bottom:1px solid #e5e7eb;padding:8px 0;cursor:pointer" onclick="focusPU('${p.code}')"><b>${p.code}</b> — ${p.name} <span class="muted">${p.state}/${p.lga}/${p.ward}</span><br><button class="btn" style="margin-top:4px;padding:4px 8px;font-size:12px" onclick="event.stopPropagation();focusPU('${p.code}')">View</button> <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" class="muted">Directions</a></div>`).join('');
+  plotMarkers(data.slice(0,100));
+}
+function clearMarkers(){ markers.forEach(m=>map.removeLayer(m)); markers=[]; }
+function plotMarkers(data){
+  clearMarkers();
+  data.forEach(p=>{
+    if(!p.lat||!p.lng) return;
+    const m=L.marker([p.lat,p.lng]).addTo(map);
+    m.bindPopup(`<b>${p.code}</b><br>${p.name}<br>${p.state}/${p.lga}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank">Directions</a>`);
+    markers.push(m);
+  });
+  if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
+}
+async function focusPU(code){
+  const r=await fetch('/api/polling-units/'+encodeURIComponent(code));
+  if(!r.ok) return;
+  const p=await r.json();
+  if(p.lat&&p.lng){ map.setView([p.lat,p.lng],15); L.popup().setLatLng([p.lat,p.lng]).setContent(`<b>${p.code}</b><br>${p.name}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank">Directions</a>`).openOn(map); }
+}
+</script>
+{% endblock %}

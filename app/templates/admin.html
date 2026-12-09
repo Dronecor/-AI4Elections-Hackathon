@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Senior/Admin — Result Trail{% endblock %}
+{% block content %}
+<div class="card">
+  <h3 style="margin:0">Login as senior or admin</h3>
+  <div class="muted">Demo: admin@resulttrail.ng / Admin123! — senior@resulttrail.ng / Senior123!</div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <input id="email" class="input" placeholder="Email" style="max-width:240px"/>
+    <input id="password" class="input" type="password" placeholder="Password" style="max-width:200px"/>
+    <button class="btn" onclick="login()">Login</button>
+  </div>
+  <div id="authMsg" class="muted"></div>
+</div>
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin:0">Dashboard</h3>
+    <div id="dash" class="muted">Login first</div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0">Map — submissions by PU</h3>
+    <div id="map"></div>
+  </div>
+</div>
+<div class="card">
+  <h3 style="margin:0">Official verifications — pending</h3>
+  <div id="pending"></div>
+</div>
+<div class="card">
+  <h3 style="margin:0">Submissions</h3>
+  <div id="subs"></div>
+</div>
+<div class="card" id="reviewCard" style="display:none">
+  <h3 style="margin:0">Review</h3>
+  <div id="review"></div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <button class="btn" onclick="act('reviewed')">Mark reviewed</button>
+    <button class="btn" style="background:#16a34a" onclick="act('approved')">Approve</button>
+    <button class="btn" style="background:#dc2626" onclick="act('rejected')">Reject</button>
+    <button class="btn" style="background:#0f766e" onclick="publish()">Publish</button>
+  </div>
+  <input id="reason" class="input" placeholder="Reason" style="margin-top:8px"/>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let map, markers=[];
+function initMap(){
+  map=L.map('map').setView([9.08,7.48],6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM'}).addTo(map);
+}
+initMap();
+async function login(){
+  const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:password.value})});
+  const j=await r.json();
+  if(r.ok){ localStorage.setItem('token', j.access_token); authMsg.textContent='Logged in'; fetchMe(); loadAll(); }
+  else authMsg.textContent=j.detail||JSON.stringify(j);
+}
+let selected=null;
+async function loadAll(){
+  const h=authHeaders();
+  const [pending, subs]=await Promise.all([
+    fetch('/api/verification/pending',{headers:h}).then(r=>r.json()).catch(()=>[]),
+    fetch('/api/submissions',{headers:h}).then(r=>r.json()).catch(()=>[]),
+  ]);
+  // dashboard counts
+  const dash=document.getElementById('dash');
+  dash.innerHTML=`Pending verifications: ${pending.length||0}<br>Submissions: ${subs.length||0}<br>Flagged: ${subs.filter(s=>s.status==='flagged').length}<br>Published: ${subs.filter(s=>s.status==='published').length}`;
+  // verif
+  document.getElementById('pending').innerHTML = (pending||[]).map(v=>`
+    <div style="border-bottom:1px solid #e5e7eb;padding:8px 0">
+      <b>${v.full_name}</b> ${v.pu_code} <span class="pill warn">${v.status}</span>
+      <div class="muted" style="font-size:12px">${v.state}/${v.lga} — ${v.id_number}</div>
+      <div style="margin-top:4px"><button class="btn" style="padding:4px 8px" onclick="reviewVerif(${v.id},'verified')">Approve</button> <button class="btn" style="background:#dc2626;padding:4px 8px" onclick="reviewVerif(${v.id},'rejected')">Reject</button></div>
+    </div>`).join('')||'<span class="muted">None</span>';
+  // submissions
+  document.getElementById('subs').innerHTML = (subs||[]).map(s=>`
+    <div style="border-bottom:1px solid #e5e7eb;padding:8px 0;cursor:pointer" onclick="openSub(${s.id})">
+      #${s.id} ${s.status} <span class="pill ${s.status==='published'?'ok':s.status==='flagged'?'warn':'warn'}">${s.status}</span> PU ${s.pu_id} ${s.created_at||''}
+    </div>`).join('')||'<span class="muted">None</span>';
+  // map — query polling units with submissions
+  // plot by fetching submissions and their PU via polling-units API (simplified: use stored lat/lng if present)
+  plotSubs(subs);
+}
+function plotSubs(subs){
+  markers.forEach(m=>map.removeLayer(m)); markers=[];
+  subs.forEach(s=>{
+    if(!s.lat||!s.lng) return;
+    const c=s.status==='published'?'green':s.status==='flagged'?'orange':'blue';
+    const m=L.circleMarker([s.lat,s.lng],{radius:8,color:c,fillOpacity:.7}).addTo(map);
+    m.bindPopup(`#${s.id} ${s.status}<br><a href="#" onclick="openSub(${s.id});return false">Open</a>`);
+    markers.push(m);
+  });
+  if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
+}
+async function reviewVerif(id, action){
+  const r=await fetch(`/api/verification/${id}/review`,{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({action, reason: document.getElementById('reason').value||'admin review'})});
+  const j=await r.json(); alert(r.ok? 'Done '+j.status : j.detail); loadAll();
+}
+async function openSub(id){
+  const r=await fetch('/api/submissions/'+id,{headers:authHeaders()});
+  const j=await r.json();
+  selected=j;
+  const card=document.getElementById('reviewCard');
+  card.style.display='';
+  const pu=j.pu_id, img=j.image_path? `<a href="/${j.image_path}" target="_blank">View EC8A image</a>`: 'No image';
+  const checks=(j.verification_report||[]).map(c=>`<tr><td>${c.check}</td><td>${c.status}</td><td>${c.expected??''}</td><td>${c.actual??''}</td><td class="muted">${c.message||''}</td></tr>`).join('');
+  const manual=JSON.stringify(j.manual_data, null, 2);
+  const ai=JSON.stringify(j.ai_data, null, 2).slice(0,3000);
+  document.getElementById('review').innerHTML=`
+    <div class="muted">#${j.id} — ${j.status} — PU ${pu} — lat ${j.lat||''} lng ${j.lng||''}</div>
+    <div style="margin-top:8px">${img}</div>
+    <div class="grid2" style="margin-top:8px">
+      <div><b>Manual</b><pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${manual}</pre></div>
+      <div><b>AI</b><pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${ai}</pre></div>
+    </div>
+    <table><thead><tr><th>Check</th><th>Status</th><th>Expected</th><th>Actual</th><th>Message</th></tr></thead><tbody>${checks||'<tr><td colspan=5 class="muted">No checks</td></tr>'}</tbody></table>
+  `;
+  card.scrollIntoView({behavior:'smooth'});
+}
+async function act(a){
+  if(!selected) return;
+  const fd=new FormData(); fd.append('action', a); fd.append('reason', document.getElementById('reason').value||'reviewed');
+  const r=await fetch(`/api/submissions/${selected.id}/review`,{method:'POST',headers:authHeaders(),body:fd});
+  const j=await r.json(); alert(r.ok? 'Done '+j.status : j.detail); loadAll();
+}
+async function publish(){
+  if(!selected) return;
+  const r=await fetch(`/api/submissions/${selected.id}/publish`,{method:'POST',headers:authHeaders()});
+  const j=await r.json(); alert(r.ok? 'Published': j.detail); loadAll();
+}
+</script>
+{% endblock %}

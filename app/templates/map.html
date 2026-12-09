@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Map — Result Trail{% endblock %}
+{% block content %}
+<div class="card">
+  <h3 style="margin:0">Geographical monitoring</h3>
+  <div class="muted">Filter by state. Markers show polling units; colour shows submission status.</div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <select id="state"><option value="">All states</option></select>
+    <button class="btn" onclick="loadMap()">Load</button>
+  </div>
+  <div id="map" style="margin-top:10px"></div>
+  <div id="legend" class="muted" style="margin-top:6px">Blue=submitted, orange=flagged, green=published.</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let map, markers=[];
+function init(){
+  map=L.map('map').setView([9.08,7.48],6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM'}).addTo(map);
+  fetch('/api/polling-units/meta/states').then(r=>r.json()).then(states=>{
+    const s=document.getElementById('state');
+    states.forEach(st=>{ const o=document.createElement('option'); o.value=st; o.textContent=st; s.appendChild(o); });
+  });
+  loadMap();
+}
+async function loadMap(){
+  const state=document.getElementById('state').value;
+  const url=new URL('/api/polling-units', location.origin);
+  if(state) url.searchParams.set('state', state);
+  url.searchParams.set('limit','300');
+  const r=await fetch(url); const data=await r.json();
+  markers.forEach(m=>map.removeLayer(m)); markers=[];
+  data.forEach(p=>{
+    if(!p.lat||!p.lng) return;
+    const m=L.marker([p.lat,p.lng]).addTo(map);
+    m.bindPopup(`<b>${p.code}</b><br>${p.name}<br>${p.state}/${p.lga}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank">Directions</a>`);
+    markers.push(m);
+  });
+  if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
+}
+init();
+</script>
+{% endblock %}

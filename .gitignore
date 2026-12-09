@@ -1,5 +1,45 @@
-# #concept note
+# Concept Note archives (organiser template)
 # Concept Note/
-
-# #logos
 # Logos/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# Data caches and large artefacts
+data/synthetic/*.csv
+!data/synthetic/DATA_DICTIONARY.md
+*.model
+*.bin
+*.safetensors
+models/
+
+# App data (keep samples and labels, ignore runtime DB and uploads)
+result_trail.db
+result_trail.db-journal
+uploads/*.jpg
+uploads/*.jpeg
+uploads/*.png
+!uploads/README.md
+outputs/*.json
+!outputs/README.md
+!outputs/benchmark.json
+
+# Env and secrets
+.env
+.env.*
+*.key
+*.pem
+
+# OS
+.DS_Store
+Thumbs.db

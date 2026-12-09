@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Result Trail — EC8A demo</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--accent:#0f766e;--warn:#b45309;--err:#b91c1c}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,Segoe UI,Roboto,Helvetica,Arial;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1100px;margin:28px auto;padding:0 18px}
+.header{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#ccfbf1;color:#0f766e;font-weight:600;font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+h1{font-size:20px;margin:0}h2{font-size:14px;margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;background:#fbfdff}
+.drop.drag{border-color:var(--accent);background:#ecfdf5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{appearance:none;border:0;background:var(--accent);color:#fff;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:600}
+.pill{padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700}
+.ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.err{background:#fee2e2;color:#991b1b}
+.muted{color:var(--muted)}
+pre{white-space:pre-wrap;word-break:break-word;background:#0b1220;color:#d1d5db;padding:12px;border-radius:10px;overflow:auto;max-height:420px}
+img.preview{max-width:100%;border-radius:10px;border:1px solid var(--line)}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:13px}
+.kv b{color:var(--muted);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <div class="badge">Track 2 — Document intelligence</div>
+      <h1>Result Trail — EC8A digitisation, verification and review</h1>
+      <div class="muted">Upload a polling-unit sheet. The engine reads header, party rows and totals, links each vote to its party by row, and flags maths and low confidence for human review.</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>1. Upload EC8A</h2>
+      <div id="drop" class="drop">
+        <div class="muted">Drop a JPG or PNG here or use the button below</div>
+        <div style="margin-top:10px" class="row">
+          <input id="file" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.bmp,.webp"/>
+          <button id="go">Process</button>
+        </div>
+        <div id="hint" class="muted" style="margin-top:8px">Samples are in <code>data/ec8a_samples</code>. Mock mode runs even without OCR installs.</div>
+      </div>
+      <div id="imgWrap" style="margin-top:12px;display:none">
+        <h2>Image</h2>
+        <img id="preview" class="preview"/>
+      </div>
+      <div style="margin-top:12px">
+        <h2>How it works</h2>
+        <div class="muted" style="font-size:12px">Clean → find header, accounting block and party rows (relative + contour) → crop party / figures / words per row → OCR each crop → link by row → Pydantic JSON → deterministic maths checks. Raw and normalised values stay apart. Low confidence and any fail go to <b>needs review</b>.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>2. Result</h2>
+      <div id="status" class="muted">No file processed yet.</div>
+      <div id="summary" style="margin-top:10px"></div>
+      <div id="partyWrap" style="margin-top:10px;display:none">
+        <h2>Party results</h2>
+        <table id="partyTable"><thead><tr><th>#</th><th>Party (raw → norm)</th><th>Votes (raw → value)</th><th>Conf</th><th>Flag</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div id="verifyWrap" style="margin-top:10px;display:none">
+        <h2>Verification</h2>
+        <table id="verifyTable"><thead><tr><th>Check</th><th>Status</th><th>Expected</th><th>Actual</th><th>Message</th></tr></thead><tbody></tbody></table>
+      </div>
+      <details style="margin-top:10px"><summary>Raw JSON</summary><pre id="raw"></pre></details>
+    </div>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const fileEl = $("#file"), goBtn = $("#go"), drop = $("#drop"), statusEl = $("#status");
+let lastFile = null;
+
+function setStatus(t, cls){ statusEl.textContent = t; statusEl.className = cls || "muted"; }
+function pill(status){
+  if(status==="pass") return '<span class="pill ok">pass</span>';
+  if(status==="fail") return '<span class="pill err">fail</span>';
+  return '<span class="pill warn">review</span>';
+}
+
+fileEl.addEventListener("change", e=>{
+  lastFile = e.target.files[0];
+  if(lastFile){
+    const url = URL.createObjectURL(lastFile);
+    $("#preview").src = url;
+    $("#imgWrap").style.display = "";
+    setStatus("Ready to process: " + lastFile.name);
+  }
+});
+drop.addEventListener("dragover", e=>{e.preventDefault(); drop.classList.add("drag")});
+drop.addEventListener("dragleave", ()=> drop.classList.remove("drag"));
+drop.addEventListener("drop", e=>{
+  e.preventDefault(); drop.classList.remove("drag");
+  if(e.dataTransfer.files.length){ fileEl.files = e.dataTransfer.files; lastFile = e.dataTransfer.files[0]; const url = URL.createObjectURL(lastFile); $("#preview").src=url; $("#imgWrap").style.display=""; setStatus("Ready: "+lastFile.name); }
+});
+
+goBtn.addEventListener("click", async ()=>{
+  if(!lastFile){ setStatus("Pick a file first","muted"); return; }
+  goBtn.disabled = true; setStatus("Processing…");
+  const fd = new FormData(); fd.append("file", lastFile);
+  try{
+    const r = await fetch("/api/results/upload", {method:"POST", body: fd});
+    if(!r.ok){ const t = await r.text(); throw new Error(t); }
+    const j = await r.json();
+    render(j);
+    setStatus("Done — " + (j.review?.level || "ok"), j.review?.level==="needs_review"?"warn":j.review?.level==="blocked"?"err":"muted");
+  }catch(e){ setStatus("Error: "+e.message, "err"); }finally{ goBtn.disabled=false; }
+});
+
+function render(j){
+  $("#raw").textContent = JSON.stringify(j, null, 2);
+  const pu = j.polling_unit || {};
+  const acc = j.accounting || {};
+  const getVal = k => (acc[k]?.normalised ?? acc[k]?.value ?? acc[k] ?? "");
+  const html = `
+    <div class="kv">
+      <b>Document</b><span>${j.document_type||""} <span class="pill ${j.review?.level==="needs_review"?"warn":j.review?.level==="ok"?"ok":"err"}">${j.review?.level||""}</span></span>
+      <b>Source</b><span class="muted">${(j.source_image||"").split(/[\\\\/]/).pop()}</span>
+      <b>Polling unit</b><span>${[pu.state, pu.lga, pu.registration_area, pu.polling_unit_name].filter(Boolean).join(" / ")} <span class="muted">${[pu.state_code, pu.lga_code, pu.ra_code, pu.pu_code].filter(Boolean).join("-")}</span></span>
+      <b>Registered</b><span>${getVal("registered")}</span>
+      <b>Accredited</b><span>${getVal("accredited")}</span>
+      <b>Valid</b><span>${getVal("total_valid")}</span>
+      <b>Used</b><span>${getVal("total_used")}</span>
+      <b>Reasons</b><span class="muted">${(j.review?.reasons||[]).join(", ")||"—"}</span>
+      <b>Engine</b><span class="muted">${j.pipeline_meta?.engine||""} ${j.pipeline_meta?.use_mock?"(mock from labels.json)":""}</span>
+    </div>`;
+  $("#summary").innerHTML = html;
+  const tbody = $("#partyTable tbody"); tbody.innerHTML = "";
+  for(const p of (j.party_results||[])){
+    const tr = document.createElement("tr");
+    const flag = p.needs_review ? '<span class="pill warn">review</span>' : '<span class="pill ok">ok</span>';
+    tr.innerHTML = `<td>${p.s_n??""}</td><td>${(p.party_name_raw||"")+" → "+(p.party_name_normalised||"")} <span class="muted">${(p.party_confidence??"").toString().slice(0,4)}</span></td><td>${(p.votes_raw||"")+" → "+(p.votes??"")} </td><td class="muted">${(p.vote_confidence??"").toString().slice(0,4)}</td><td>${flag} <span class="muted" style="font-size:11px">${p.review_reason||""}</span></td>`;
+    tbody.appendChild(tr);
+  }
+  $("#partyWrap").style.display = (j.party_results||[]).length ? "" : "none";
+  const vt = $("#verifyTable tbody"); vt.innerHTML = "";
+  for(const c of (j.verification||[])){
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${c.check}</td><td>${pill(c.status)}</td><td class="muted">${c.expected??""}</td><td class="muted">${c.actual??""}</td><td class="muted">${c.message||""}</td>`;
+    vt.appendChild(tr);
+  }
+  $("#verifyWrap").style.display = (j.verification||[]).length ? "" : "none";
+}
+</script>
+</body>
+</html>
