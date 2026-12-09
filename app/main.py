@@ -94,22 +94,22 @@ def get_result(stem: str):
 def health():
     return {"status": "ok", "mock": _use_mock, "engine": getattr(_ocr_engine, "name", "none")}
 
-# Portal pages
+# Portal pages — use keyword form compatible with Starlette 0.27 and 0.40+
 @app.get("/", response_class=HTMLResponse)
 def voter_page(request: Request):
-    return templates.TemplateResponse("voter.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="voter.html", context={"request": request})
 
 @app.get("/official", response_class=HTMLResponse)
 def official_page(request: Request):
-    return templates.TemplateResponse("official.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="official.html", context={"request": request})
 
 @app.get("/admin", response_class=HTMLResponse)
 def admin_page(request: Request):
-    return templates.TemplateResponse("admin.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="admin.html", context={"request": request})
 
 @app.get("/map", response_class=HTMLResponse)
 def map_page(request: Request):
-    return templates.TemplateResponse("map.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="map.html", context={"request": request})
 
 @app.get("/api/me")
 def me(user = Depends(get_current_user)):
