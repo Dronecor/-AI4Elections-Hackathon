@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Result #{{ result_id }} — Result Trail{% endblock %}
+{% block content %}
+<div class="card">
+  <h3 style="margin:0">Result <span id="rid">#{{ result_id }}</span></h3>
+  <div id="globalMsg" class="muted">Loading…</div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <a href="/admin" class="btn" style="background:#334155;text-decoration:none;display:inline-block">Back to admin</a>
+    <span id="authState" class="muted" style="align-self:center"></span>
+  </div>
+</div>
+<div id="detail" class="card" style="display:none"></div>
+<div id="flagsCard" class="card" style="display:none"></div>
+<div id="auditCard" class="card" style="display:none"></div>
+<div id="actionsCard" class="card" style="display:none">
+  <h3 style="margin:0">Actions</h3>
+  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+    <input id="note" class="input" placeholder="Note for action" style="flex:1;min-width:200px"/>
+    <button class="btn" onclick="doAction('review')">Mark reviewed</button>
+    <button class="btn" style="background:#16a34a" onclick="doAction('approve')">Approve</button>
+    <button class="btn" style="background:#dc2626" onclick="doAction('reject')">Reject</button>
+    <button class="btn" style="background:#0f766e" onclick="doAction('publish')">Publish</button>
+    <button class="btn" style="background:#475569" onclick="doAction('unpublish')">Unpublish</button>
+  </div>
+  <div id="actMsg" style="margin-top:8px"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const rid = {{ result_id }};
+let data=null;
+function sevClass(s){ if(!s) return 'warn'; s=s.toLowerCase(); if(s==='critical'||s==='error'||s==='high') return 'err'; if(s==='warning'||s==='medium') return 'warn'; return 'ok'; }
+function statusClass(s){ if(!s) return 'warn'; if(s==='resolved'||s==='approved'||s==='published') return 'ok'; if(s==='open'||s==='flagged'||s==='submitted') return 'warn'; if(s==='dismissed'||s==='rejected') return 'err'; return 'warn'; }
+async function load(){
+  const h=authHeaders();
+  const isAuth=!!localStorage.getItem('token');
+  document.getElementById('authState').textContent=isAuth?'Authenticated — you can act if senior/admin':'Not authenticated — login via /admin to act';
+  // try admin endpoint first, fallback to public
+  let r=await fetch('/api/admin/results/'+rid,{headers:h});
+  if(r.status===401 || r.status===403){
+    // try public
+    r=await fetch('/api/public/results/'+rid);
+    if(!r.ok){ document.getElementById('globalMsg').textContent='Failed: '+r.status; return; }
+    const pub=await r.json();
+    data={submission:pub, flags:[], reviews:[], audit:[]};
+    renderPublic(pub);
+    return;
+  }
+  if(!r.ok){ const j=await r.json(); document.getElementById('globalMsg').textContent='Error: '+(j.detail||JSON.stringify(j)); return; }
+  const j=await r.json();
+  data=j;
+  render(j);
+  document.getElementById('globalMsg').textContent='';
+}
+function renderPublic(pub){
+  document.getElementById('detail').style.display='';
+  document.getElementById('detail').innerHTML=`<h3 style="margin:0">Public result</h3><pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${JSON.stringify(pub,null,2)}</pre>`;
+}
+function render(j){
+  const s=j.submission;
+  document.getElementById('detail').style.display='';
+  document.getElementById('detail').innerHTML=`
+    <h3 style="margin:0">Result #${s.id} — <span class="pill ${statusClass(s.status)}">${s.status}</span></h3>
+    <div class="muted">${s.polling_unit?.code||''} — ${s.polling_unit?.name||''}<br>${s.polling_unit?.state||''}/${s.polling_unit?.lga||''}/${s.polling_unit?.ward||''} — lat ${s.polling_unit?.lat||''} lng ${s.polling_unit?.lng||''}</div>
+    <div style="margin-top:8px">${s.image_path?`<a href="/${s.image_path}" target="_blank">View EC8A image</a>`:'No image'} — <span class="muted">created ${(s.created_at||'').slice(0,19)}</span></div>
+    <div class="grid2" style="margin-top:10px">
+      <div><b>Manual</b><pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${JSON.stringify(s.manual_data||{},null,2)}</pre></div>
+      <div><b>AI</b><pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${JSON.stringify(s.ai_data||{},null,2).slice(0,4000)}</pre></div>
+    </div>
+    <div style="margin-top:10px"><b>Manual vs AI</b><table><thead><tr><th>Party</th><th>Manual</th><th>AI</th><th>Status</th></tr></thead><tbody>${(s.comparison||[]).map(r=>`<tr><td>${r.party}</td><td>${r.manual??''}</td><td>${r.ai??''}</td><td><span class="pill ${r.status==='match'?'ok':r.status==='mismatch'?'err':'warn'}">${r.status}</span></td></tr>`).join('')||'<tr><td colspan=4 class="muted">No data</td></tr>'}</tbody></table></div>
+    <div style="margin-top:10px"><b>Verification</b><table><thead><tr><th>Check</th><th>Status</th><th>Expected</th><th>Actual</th></tr></thead><tbody>${(s.verification_report||[]).map(c=>`<tr><td>${c.check||''}</td><td>${c.status||''}</td><td>${c.expected||''}</td><td>${c.actual||''}</td></tr>`).join('')||'<tr><td colspan=4 class="muted">None</td></tr>'}</tbody></table></div>
+    <div class="muted" style="margin-top:8px">Official: ${s.official?.full_name||''} (${s.official?.email||''}) — approved ${s.approved_by||''} ${(s.approved_at||'').slice(0,19)} — published ${s.published_by||''} ${(s.published_at||'').slice(0,19)}</div>
+  `;
+  document.getElementById('flagsCard').style.display='';
+  document.getElementById('flagsCard').innerHTML=`<h3 style="margin:0">Flags (${(j.flags||[]).length})</h3><table><thead><tr><th>ID</th><th>Type</th><th>Severity</th><th>Status</th><th>Message</th></tr></thead><tbody>${(j.flags||[]).map(f=>`<tr><td>#${f.id}</td><td>${f.flag_type}</td><td><span class="pill ${sevClass(f.severity)}">${f.severity}</span></td><td><span class="pill ${statusClass(f.status)}">${f.status}</span></td><td>${f.title||f.description||''}</td></tr>`).join('')||'<tr><td colspan=5 class="muted">No flags</td></tr>'}</tbody></table>`;
+  document.getElementById('auditCard').style.display='';
+  const audits=[...(j.audit||[]), ...(j.reviews||[]).map(r=>({action:r.decision||r.action,detail:r.comment||r.reason,created_at:r.created_at}))];
+  document.getElementById('auditCard').innerHTML=`<h3 style="margin:0">Audit & history</h3><table><thead><tr><th>Action</th><th>Detail</th><th>When</th></tr></thead><tbody>${audits.map(a=>`<tr><td>${a.action||a.decision}</td><td class="muted" style="font-size:12px">${a.detail||a.comment||''}</td><td class="muted" style="font-size:12px">${(a.created_at||'').slice(0,19)}</td></tr>`).join('')||'<tr><td colspan=3 class="muted">None</td></tr>'}</tbody></table>`;
+  document.getElementById('actionsCard').style.display='';
+}
+async function doAction(kind){
+  const note=document.getElementById('note').value;
+  const sid=data.submission.id;
+  let url;
+  if(kind==='review') url=`/api/admin/results/${sid}/review`;
+  else if(kind==='approve') url=`/api/admin/results/${sid}/approve`;
+  else if(kind==='reject') url=`/api/admin/results/${sid}/reject`;
+  else if(kind==='publish') url=`/api/admin/results/${sid}/publish`;
+  else if(kind==='unpublish') url=`/api/admin/results/${sid}/unpublish`;
+  document.getElementById('actMsg').textContent='Loading…';
+  const fd=new FormData();
+  if(kind==='review'){ fd.append('decision','reviewed'); if(note) fd.append('comment',note); }
+  else { if(note) fd.append('note',note); }
+  const r=await fetch(url,{method:'POST',headers:authHeaders(),body:fd});
+  const j=await r.json();
+  document.getElementById('actMsg').innerHTML=r.ok?'<span class="ok">Success: '+j.status+'</span>':'<span class="err">Error: '+(j.detail||JSON.stringify(j))+'</span>';
+  if(r.ok) load();
+}
+load();
+</script>
+{% endblock %}

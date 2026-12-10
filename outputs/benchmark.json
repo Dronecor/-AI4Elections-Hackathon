@@ -1,0 +1,154 @@
+{
+  "engines": {
+    "paddleocr": "not available: No OCR engine available: TrOCR deps missing: No module named 'transformers'. pip install transformers torch Pillow",
+    "trocr": "not available: TrOCR deps missing: No module named 'transformers'. pip install transformers torch Pillow"
+  },
+  "per_file_mock": [
+    {
+      "file": "17031104_bd71d4cb38494fc09f12915c4771a8b2_jpeg_jpeg5259a04e68e6529a7069875b16530be2.jpg",
+      "document_type": "EC8A",
+      "engine": "mock",
+      "use_mock": true,
+      "rows_gt": 16,
+      "rows_pred": 16,
+      "party_cer_mean": 0.0,
+      "party_wer_mean": 0.0,
+      "numeric_exact_match": 1.0,
+      "mapping_accuracy": 1.0,
+      "extra_rows": 0,
+      "elapsed_ms": 264,
+      "review_level": "needs_review",
+      "checks": {
+        "party_votes_equal_valid_votes": "pass",
+        "ballot_accounting_total_used": "unknown",
+        "ballot_balance_issued": "pass",
+        "accredited_le_registered": "pass",
+        "used_le_accredited": "pass",
+        "valid_le_accredited": "pass"
+      }
+    },
+    {
+      "file": "7835648_img20180922181753_jpeg6c75d55b920255ad79f123dc269bf59c.jpg",
+      "document_type": "EC60",
+      "engine": "mock",
+      "use_mock": true,
+      "rows_gt": 0,
+      "rows_pred": 0,
+      "party_cer_mean": null,
+      "party_wer_mean": null,
+      "numeric_exact_match": null,
+      "mapping_accuracy": null,
+      "extra_rows": 0,
+      "elapsed_ms": 297,
+      "review_level": "needs_review",
+      "checks": {
+        "party_votes_equal_valid_votes": "unknown",
+        "ballot_accounting_total_used": "unknown",
+        "ballot_balance_issued": "unknown",
+        "accredited_le_registered": "unknown",
+        "missing_registered": "fail",
+        "missing_accredited": "fail",
+        "missing_total_valid": "fail"
+      }
+    },
+    {
+      "file": "Screenshot-of-iRev-sample-after.jpg",
+      "document_type": "EC8A",
+      "engine": "mock",
+      "use_mock": true,
+      "rows_gt": 0,
+      "rows_pred": 0,
+      "party_cer_mean": null,
+      "party_wer_mean": null,
+      "numeric_exact_match": null,
+      "mapping_accuracy": null,
+      "extra_rows": 0,
+      "elapsed_ms": 116,
+      "review_level": "ok",
+      "checks": {
+        "party_votes_equal_valid_votes": "unknown",
+        "ballot_accounting_total_used": "pass",
+        "ballot_balance_issued": "pass",
+        "accredited_le_registered": "pass",
+        "used_le_accredited": "pass",
+        "valid_le_accredited": "pass"
+      }
+    },
+    {
+      "file": "th (1).jpg",
+      "document_type": "EC8A",
+      "engine": "mock",
+      "use_mock": true,
+      "rows_gt": 18,
+      "rows_pred": 16,
+      "party_cer_mean": 0.1111,
+      "party_wer_mean": 0.1111,
+      "numeric_exact_match": 0.8889,
+      "mapping_accuracy": 0.8889,
+      "extra_rows": -2,
+      "elapsed_ms": 124,
+      "review_level": "needs_review",
+      "checks": {
+        "party_votes_equal_valid_votes": "fail",
+        "ballot_accounting_total_used": "unknown",
+        "ballot_balance_issued": "unknown",
+        "accredited_le_registered": "pass",
+        "valid_le_accredited": "pass"
+      }
+    },
+    {
+      "file": "th.jpg",
+      "document_type": "EC8A",
+      "engine": "mock",
+      "use_mock": true,
+      "rows_gt": 0,
+      "rows_pred": 0,
+      "party_cer_mean": null,
+      "party_wer_mean": null,
+      "numeric_exact_match": null,
+      "mapping_accuracy": null,
+      "extra_rows": 0,
+      "elapsed_ms": 52,
+      "review_level": "needs_review",
+      "checks": {
+        "party_votes_equal_valid_votes": "unknown",
+        "ballot_accounting_total_used": "unknown",
+        "ballot_balance_issued": "unknown",
+        "accredited_le_registered": "unknown",
+        "missing_registered": "fail",
+        "missing_accredited": "fail",
+        "missing_total_valid": "fail"
+      }
+    },
+    {
+      "file": "unnamed.jpg",
+      "document_type": "EC8A",
+      "engine": "mock",
+      "use_mock": true,
+      "rows_gt": 18,
+      "rows_pred": 18,
+      "party_cer_mean": 0.0,
+      "party_wer_mean": 0.0,
+      "numeric_exact_match": 1.0,
+      "mapping_accuracy": 1.0,
+      "extra_rows": 0,
+      "elapsed_ms": 215,
+      "review_level": "needs_review",
+      "checks": {
+        "party_votes_equal_valid_votes": "fail",
+        "ballot_accounting_total_used": "fail",
+        "ballot_balance_issued": "fail",
+        "accredited_le_registered": "pass",
+        "used_le_accredited": "pass",
+        "valid_le_accredited": "pass"
+      }
+    }
+  ],
+  "per_file_real": [],
+  "aggregate_mock": {
+    "mock_mean_cer": 0.037,
+    "mock_mean_numeric_exact": 0.963,
+    "mock_mean_mapping": 0.963
+  },
+  "note": "Mock achieves 0 CER/100% mapping because it reads from labels.json. Real OCR CER requires PaddleOCR/TrOCR wheels which timed out on PyPI (ReadTimeout). Re-run after network allows pip install paddlepaddle paddleocr transformers torch."
+}
