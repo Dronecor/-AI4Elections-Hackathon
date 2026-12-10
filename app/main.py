@@ -17,6 +17,8 @@ from app.routers import polling_units as pu_router
 from app.routers import verification as verif_router
 from app.routers import submissions as sub_router
 from app.routers import public as public_router
+from app.routers import flags as flags_router
+from app.routers import admin_results as admin_results_router
 from app.models import User
 from app.auth import get_current_user
 
@@ -49,6 +51,8 @@ app.include_router(pu_router.router)
 app.include_router(verif_router.router)
 app.include_router(sub_router.router)
 app.include_router(public_router.router)
+app.include_router(flags_router.router)
+app.include_router(admin_results_router.router)
 
 # Legacy AI demo endpoint kept at /api/results/upload (from earlier)
 from ai4elections.pipeline import run_pipeline
@@ -110,6 +114,14 @@ def admin_page(request: Request):
 @app.get("/map", response_class=HTMLResponse)
 def map_page(request: Request):
     return templates.TemplateResponse(request=request, name="map.html", context={"request": request})
+
+@app.get("/results/{result_id}", response_class=HTMLResponse)
+def result_detail_page(result_id: int, request: Request):
+    return templates.TemplateResponse(request=request, name="result_detail.html", context={"request": request, "result_id": result_id})
+
+@app.get("/public/results/{result_id}", response_class=HTMLResponse)
+def public_result_detail_page(result_id: int, request: Request):
+    return templates.TemplateResponse(request=request, name="result_detail.html", context={"request": request, "result_id": result_id})
 
 @app.get("/api/me")
 def me(user = Depends(get_current_user)):

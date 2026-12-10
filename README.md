@@ -926,6 +926,23 @@ The notebook provides a demonstration of the team's Result Trail workflow and do
 
 The other notebooks should be considered alongside their original purpose and contribution to the starter project.
 
+### 5. Tests
+```bash
+pytest -q   # 12 passed: verification, pipeline mock, portal DB flows
+# Demo seed (repeatable, non-destructive)
+python -c "from app.seed_demo import seed_demo; seed_demo()"   # RT-001..RT-008 synthetic
+uvicorn app.main:app --port 8000 --reload
+# Then open /admin → Flags & Alerts / Result Verification, and / → View Published Result
+```
+
+### 6. Demo workflow (admin → voter)
+1. Login at `/admin` as `admin@resulttrail.ng / Admin123!`
+2. **Flags & Alerts** → Investigate `RT-002` (manual vs AI mismatch) → Mark under review → Resolve with reason
+3. **Result Verification** → Open `RT-001` (clean) → inspect manual vs AI match, math checks pass → Add review note → **Approve**
+4. **Publish** the approved `RT-001` (admin only) → confirm published badge
+5. Open `/` (voter) → search PU `SIM-00001` → **View Published Result** → see party votes, accounting, publication timestamp
+6. Direct API check: `GET /api/public/results?pu_code=SIM-00001` returns only published; `GET /api/public/results/9999` for unpublished returns 404
+
 ---
 
 ## Running Tests
@@ -949,6 +966,15 @@ The supplied development test baseline is **12 passing tests**. Test results may
 ## API Reference
 
 The FastAPI backend exposes endpoints for authentication, polling-unit lookup, official verification, result submission, review and publication.
+
+* `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
+* `GET /api/polling-units`, `GET /api/polling-units/{code}`, `GET /api/polling-units/meta/states`, `GET /api/polling-units/meta/lgas`
+* `POST /api/verification/apply`, `GET /api/verification/mine`, `GET /api/verification/pending`, `POST /api/verification/{id}/review`
+* `POST /api/submissions` (multipart: `pu_code`, `manual_data` JSON, `image`, `lat/lng/accuracy`), `GET /api/submissions/mine`, `GET /api/submissions`, `GET /api/submissions/{id}`, `POST /api/submissions/{id}/review`, `POST /api/submissions/{id}/publish`
+* **Flags & Alerts:** `GET /api/admin/flags`, `GET /api/admin/flags/stats`, `GET /api/admin/flags/{id}`, `POST /api/admin/flags/{id}/review`, `POST /api/admin/flags/{id}/resolve`, `POST /api/admin/flags/{id}/dismiss`
+* **Verification:** `GET /api/admin/results`, `GET /api/admin/results/stats`, `GET /api/admin/results/{id}`, `POST /api/admin/results/{id}/review`, `POST /api/admin/results/{id}/approve`, `POST /api/admin/results/{id}/reject`, `POST /api/admin/results/{id}/publish`, `POST /api/admin/results/{id}/unpublish`, `POST /api/admin/results/seed-demo`
+* `GET /api/public/results?pu_code=&election_id=&state=&lga=&q=` (only `published`), `GET /api/public/results/{id}` (published only), `GET /api/public/faqs`, `GET /api/public/announcements`
+* Legacy AI: `POST /api/results/upload` (file) and `GET /api/health`
 
 ### Authentication
 

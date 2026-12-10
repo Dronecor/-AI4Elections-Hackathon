@@ -46,6 +46,18 @@ def seed():
             db.add(User(email="senior@resulttrail.ng", password_hash=hash_password("Senior123!"), full_name="Senior Reviewer", role="senior", is_verified_official=True))
         db.commit()
         print("Seed done")
+        # idempotent demo seed for RT-001..RT-008 (FK-correct, labeled synthetic)
+        try:
+            from app.seed_demo import seed_demo as _seed_demo
+            _seed_demo(db)
+        except Exception as e:
+            db.rollback()
+            print(f"Demo seed skipped: {e}")
+        else:
+            try:
+                db.commit()
+            except Exception as e:
+                print(f"Demo seed commit skipped: {e}")
     finally:
         db.close()
 
