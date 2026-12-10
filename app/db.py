@@ -162,5 +162,10 @@ def _migrate_sqlite_add_columns():
 
 def init_db():
     from app import models  # noqa: F401
-    Base.metadata.create_all(bind=engine)
+    try:
+        Base.metadata.create_all(bind=engine)
+    except Exception as e:
+        # Render reuses cached disk — index may already exist from previous deploy
+        if "already exists" not in str(e):
+            raise
     _migrate_sqlite_add_columns()
