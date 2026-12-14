@@ -1,114 +1,218 @@
 {% extends "base.html" %}
-{% block title %}Official — Result Trail{% endblock %}
+{% block title %}Officials — Result Trail{% endblock %}
 {% block content %}
-<div class="grid2">
-  <div class="card">
-    <h3 style="margin:0">Official login / register</h3>
-    <input id="email" class="input" placeholder="Email"/>
-    <input id="password" class="input" type="password" placeholder="Password" style="margin-top:6px"/>
-    <input id="full_name" class="input" placeholder="Full name (for register)" style="margin-top:6px"/>
-    <div style="display:flex;gap:8px;margin-top:8px">
-      <button class="btn" onclick="login()">Login</button>
-      <button class="btn" style="background:#334155" onclick="register()">Register as official</button>
+
+<!-- Signed out -->
+<section id="authView" class="auth rise" hidden>
+  <img class="logo" src="/static/img/logo.svg" alt="" width="56" height="56"/>
+  <h1 id="authTitle">Sign in to submit results</h1>
+  <p class="lede" id="authLede">For polling-unit officials.</p>
+  <form onsubmit="authSubmit();return false">
+    <input id="full_name" placeholder="Full name" autocomplete="name" hidden/>
+    <input id="email" type="email" placeholder="Email" autocomplete="email" required/>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required/>
+    <button class="btn block" id="authBtn" type="submit">Sign in</button>
+  </form>
+  <p class="alt"><span id="altText">New official?</span> <button type="button" class="link-btn" id="altBtn" onclick="toggleMode()">Create an account</button></p>
+</section>
+
+<!-- Signed in -->
+<div id="appView" hidden>
+  <section class="page-head rise">
+    <h1 class="title">Submit a result.</h1>
+    <p class="lede">Enter the figures from your EC8A sheet and attach a clear photo of it.</p>
+  </section>
+
+  <div id="verifyNotice" class="notice warn rise" style="margin-bottom:32px" hidden>
+    <svg class="i"><use href="#i-alert"/></svg>
+    <div>Your account isn’t verified yet. <button type="button" class="link-btn" style="color:inherit;font-weight:600" onclick="document.getElementById('verifySection').scrollIntoView({behavior:'smooth'})">Apply for verification</button> before submitting.</div>
+  </div>
+
+  <form class="fields rise rise-2" onsubmit="submitResult();return false" style="max-width:820px">
+    <div class="fields-3">
+      <label class="field"><span>Polling unit code</span><input id="pu_code" placeholder="SIM-00129" autocomplete="off" required/></label>
+      <label class="field"><span>Valid votes</span><input id="valid" type="number" min="0" inputmode="numeric" placeholder="0"/></label>
+      <label class="field"><span>Rejected votes</span><input id="rejected" type="number" min="0" inputmode="numeric" placeholder="0"/></label>
     </div>
-    <div id="authMsg" class="muted" style="margin-top:6px"></div>
-  </div>
-  <div class="card">
-    <h3 style="margin:0">Verification</h3>
-    <div class="muted">Submit your assignment for senior review. Only verified officials can post results.</div>
-    <input id="v_full" class="input" placeholder="Full name" style="margin-top:6px"/>
-    <input id="v_id" class="input" placeholder="ID number" style="margin-top:6px"/>
-    <input id="v_phone" class="input" placeholder="Phone" style="margin-top:6px"/>
-    <input id="v_state" class="input" placeholder="State"/>
-    <input id="v_lga" class="input" placeholder="LGA"/>
-    <input id="v_ward" class="input" placeholder="Ward"/>
-    <input id="v_pu" class="input" placeholder="Assigned PU code e.g. SIM-00129"/>
-    <button class="btn" style="margin-top:8px" onclick="applyVerif()">Submit for verification</button>
-    <div id="verifMsg" class="muted"></div>
-    <div id="myVerifs" style="margin-top:8px"></div>
-  </div>
-</div>
-<div class="card">
-  <h3 style="margin:0">Submit result — EC8A</h3>
-  <div class="muted">Your PU is checked against your verified assignment. Location is captured with your consent.</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">
-    <input id="pu_code" class="input" placeholder="PU code"/>
-    <input id="valid" class="input" placeholder="Valid votes" type="number"/>
-    <input id="rejected" class="input" placeholder="Rejected votes" type="number"/>
-  </div>
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:8px" id="partyGrid">
-    <input class="input party" placeholder="APC votes" data-party="APC"/>
-    <input class="input party" placeholder="PDP votes" data-party="PDP"/>
-    <input class="input party" placeholder="LP votes" data-party="LP"/>
-    <input class="input party" placeholder="NNPP votes" data-party="NNPP"/>
-  </div>
-  <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
-    <input id="image" type="file" accept=".jpg,.jpeg,.png"/>
-    <button class="btn" onclick="captureLoc()">Capture location</button>
-    <span id="loc" class="muted"></span>
-  </div>
-  <button class="btn" style="margin-top:8px" onclick="submitResult()">Submit result</button>
-  <div id="subMsg" class="muted"></div>
-</div>
-<div class="card">
-  <h3 style="margin:0">My submissions</h3>
-  <div id="mySubs"></div>
+    <div class="field" style="margin-top:8px"><span>Votes by party</span>
+      <div class="fields-4" id="partyGrid">
+        <label class="field"><span class="small muted">APC</span><input class="party" data-party="APC" type="number" min="0" inputmode="numeric" placeholder="0"/></label>
+        <label class="field"><span class="small muted">PDP</span><input class="party" data-party="PDP" type="number" min="0" inputmode="numeric" placeholder="0"/></label>
+        <label class="field"><span class="small muted">LP</span><input class="party" data-party="LP" type="number" min="0" inputmode="numeric" placeholder="0"/></label>
+        <label class="field"><span class="small muted">NNPP</span><input class="party" data-party="NNPP" type="number" min="0" inputmode="numeric" placeholder="0"/></label>
+      </div>
+    </div>
+    <div class="field" style="margin-top:8px"><span>EC8A photo</span>
+      <label class="drop" id="drop">
+        <input id="image" type="file" accept=".jpg,.jpeg,.png"/>
+        <img id="preview" alt="" hidden/>
+        <svg class="i" id="dropIcon"><use href="#i-upload"/></svg>
+        <b id="dropTitle">Choose a photo or drop it here</b>
+        <span class="small" id="dropSub">JPG or PNG</span>
+      </label>
+    </div>
+    <div class="row" style="margin-top:8px;justify-content:space-between">
+      <div class="row">
+        <button type="button" class="btn secondary" onclick="captureLoc()"><svg class="i"><use href="#i-locate"/></svg>Share location</button>
+        <span id="loc" class="small muted"></span>
+      </div>
+      <button class="btn" type="submit" id="submitBtn">Submit result</button>
+    </div>
+  </form>
+
+  <section class="section">
+    <div class="section-head"><h2>My submissions</h2></div>
+    <div id="mySubs"></div>
+  </section>
+
+  <section class="section" id="verifySection">
+    <div class="section-head"><h2>Verification</h2></div>
+    <div id="myVerifs"></div>
+    <form id="verifForm" class="fields" style="max-width:820px;margin-top:24px" onsubmit="applyVerif();return false">
+      <div class="fields-3">
+        <label class="field"><span>Full name</span><input id="v_full" autocomplete="name"/></label>
+        <label class="field"><span>ID number</span><input id="v_id"/></label>
+        <label class="field"><span>Phone</span><input id="v_phone" type="tel" autocomplete="tel"/></label>
+      </div>
+      <div class="fields-4">
+        <label class="field"><span>State</span><input id="v_state"/></label>
+        <label class="field"><span>LGA</span><input id="v_lga"/></label>
+        <label class="field"><span>Ward</span><input id="v_ward"/></label>
+        <label class="field"><span>Assigned unit code</span><input id="v_pu" placeholder="SIM-00129"/></label>
+      </div>
+      <div><button class="btn secondary" type="submit">Apply for verification</button></div>
+    </form>
+  </section>
 </div>
 {% endblock %}
+
 {% block scripts %}
 <script>
 let loc={lat:null,lng:null,acc:null};
+let mode='login', me=null;
+const $=id=>document.getElementById(id);
+
+function toggleMode(){
+  mode = mode==='login' ? 'register' : 'login';
+  const reg = mode==='register';
+  $('full_name').hidden=!reg; $('full_name').required=reg;
+  $('authTitle').textContent = reg ? 'Create your account' : 'Sign in to submit results';
+  $('authLede').textContent = reg ? 'You’ll need verification before you can submit.' : 'For polling-unit officials.';
+  $('authBtn').textContent = reg ? 'Create account' : 'Sign in';
+  $('altText').textContent = reg ? 'Already registered?' : 'New official?';
+  $('altBtn').textContent = reg ? 'Sign in' : 'Create an account';
+  $('password').autocomplete = reg ? 'new-password' : 'current-password';
+  (reg ? $('full_name') : $('email')).focus();
+}
+function authSubmit(){ mode==='register' ? register() : login(); }
+
 async function register(){
   const r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:password.value,full_name:full_name.value,role:'official'})});
-  const j=await r.json(); document.getElementById('authMsg').textContent = r.ok? 'Registered — now login': j.detail||JSON.stringify(j);
+  const j=await r.json().catch(()=>({}));
+  if(r.ok){ toast('Account created'); await login(); }
+  else toast(j.detail||'Could not create the account','err');
 }
 async function login(){
   const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:password.value})});
-  const j=await r.json();
-  if(r.ok){ localStorage.setItem('token', j.access_token); document.getElementById('authMsg').textContent='Logged in'; fetchMe(); loadMine(); }
-  else document.getElementById('authMsg').textContent=j.detail||'Login failed';
+  const j=await r.json().catch(()=>({}));
+  if(r.ok){ localStorage.setItem('token', j.access_token); toast('Signed in'); boot(); }
+  else toast(typeof j.detail==='string'?j.detail:'Email or password is incorrect','err');
 }
+
 async function applyVerif(){
   const body={full_name:v_full.value,id_number:v_id.value,phone:v_phone.value,state:v_state.value,lga:v_lga.value,ward:v_ward.value,pu_code:v_pu.value};
   const r=await fetch('/api/verification/apply',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify(body)});
-  const j=await r.json(); document.getElementById('verifMsg').textContent = r.ok? 'Submitted '+j.status : j.detail||JSON.stringify(j); loadMine();
+  const j=await r.json().catch(()=>({}));
+  if(r.ok) toast('Application sent for review'); else toast(typeof j.detail==='string'?j.detail:'Check the highlighted fields','err');
+  loadMine();
 }
+
 async function loadMine(){
-  const t=localStorage.getItem('token'); if(!t) return;
+  if(!localStorage.getItem('token')) return;
   const [vs, subs]=await Promise.all([
-    fetch('/api/verification/mine',{headers:authHeaders()}).then(r=>r.json()).catch(()=>[]),
-    fetch('/api/submissions/mine',{headers:authHeaders()}).then(r=>r.json()).catch(()=>[])
+    fetch('/api/verification/mine',{headers:authHeaders()}).then(r=>r.ok?r.json():[]).catch(()=>[]),
+    fetch('/api/submissions/mine',{headers:authHeaders()}).then(r=>r.ok?r.json():[]).catch(()=>[])
   ]);
-  document.getElementById('myVerifs').innerHTML = (vs||[]).map(v=>`<div style="border-bottom:1px solid #e5e7eb;padding:6px 0">${v.pu_code} <span class="pill ${v.status==='verified'?'ok':v.status==='rejected'?'err':'warn'}">${v.status}</span> ${v.reason||''}</div>`).join('')||'<span class="muted">No applications</span>';
-  document.getElementById('mySubs').innerHTML = (subs||[]).map(s=>`<div style="border-bottom:1px solid #e5e7eb;padding:8px 0">#${s.id} ${s.status} <span class="muted">${s.created_at||''}</span><br>PU ${s.pu_id} <a href="#" onclick="viewSub(${s.id});return false">View</a></div>`).join('')||'<span class="muted">No submissions</span>';
+  const verified = me?.is_verified_official || (vs||[]).some(v=>v.status==='verified');
+  const pending = (vs||[]).some(v=>!['verified','rejected'].includes(v.status));
+  $('verifyNotice').hidden = verified;
+  $('verifForm').hidden = verified || pending;
+  $('myVerifs').innerHTML = (vs||[]).length
+    ? `<div class="list">${vs.map(v=>`<div class="item"><div class="item-main"><div class="item-title mono">${esc(v.pu_code)}</div>${v.reason?`<div class="item-sub">${esc(v.reason)}</div>`:''}</div>${pill(v.status)}</div>`).join('')}</div>`
+    : (verified ? `<div class="notice ok"><svg class="i"><use href="#i-shield"/></svg><div>Your account is verified.</div></div>` : '');
+  $('mySubs').innerHTML = (subs||[]).length
+    ? `<div class="table-wrap"><table class="data"><thead><tr><th>Result</th><th>Status</th><th>Submitted</th><th></th></tr></thead><tbody>${subs.map(s=>`
+        <tr class="click" onclick="viewSub(${s.id})"><td>#${s.id}</td><td>${pill(s.status)}</td><td class="muted">${fmtDate(s.created_at)}</td><td class="r">${icon('chev','chev')}</td></tr>`).join('')}</tbody></table></div>`
+    : emptyState('inbox','No submissions yet','Results you submit will appear here with their review status.', {compact:true});
 }
+
+/* ---- photo picker ---- */
+const drop=$('drop'), fileEl=$('image');
+function showFile(f){
+  if(!f) return;
+  $('preview').src=URL.createObjectURL(f); $('preview').hidden=false; $('dropIcon').style.display='none';
+  $('dropTitle').textContent=f.name; $('dropSub').textContent='Choose another photo to replace it';
+}
+fileEl.addEventListener('change', e=>showFile(e.target.files[0]));
+drop.addEventListener('dragover', e=>{ e.preventDefault(); drop.classList.add('drag'); });
+drop.addEventListener('dragleave', ()=>drop.classList.remove('drag'));
+drop.addEventListener('drop', e=>{ e.preventDefault(); drop.classList.remove('drag'); if(e.dataTransfer.files.length){ fileEl.files=e.dataTransfer.files; showFile(fileEl.files[0]); } });
+
 function captureLoc(){
-  if(!navigator.geolocation){ document.getElementById('loc').textContent='Geolocation not supported'; return; }
+  if(!navigator.geolocation){ $('loc').textContent='Location isn’t available on this device'; return; }
+  $('loc').innerHTML='<span class="spin"></span>';
   navigator.geolocation.getCurrentPosition(p=>{
     loc.lat=p.coords.latitude; loc.lng=p.coords.longitude; loc.acc=p.coords.accuracy;
-    document.getElementById('loc').textContent=`${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)} ±${loc.acc.toFixed(0)}m`;
-  }, e=>{ document.getElementById('loc').textContent='Denied: '+e.message; });
+    $('loc').textContent=`${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)} · ±${loc.acc.toFixed(0)} m`;
+  }, e=>{ $('loc').textContent='Location not shared'; toast(e.message,'err'); });
 }
+
 async function submitResult(){
   const parties={};
   document.querySelectorAll('.party').forEach(el=>{ if(el.value) parties[el.dataset.party]=parseInt(el.value||0); });
   const manual={parties, valid: parseInt(valid.value||0), rejected: parseInt(rejected.value||0)};
   const fd=new FormData();
-  fd.append('pu_code', pu_code.value);
+  fd.append('pu_code', pu_code.value.trim());
   fd.append('manual_data', JSON.stringify(manual));
   if(loc.lat) { fd.append('lat', loc.lat); fd.append('lng', loc.lng); fd.append('accuracy', loc.acc); }
-  const f=document.getElementById('image').files[0];
+  const f=fileEl.files[0];
   if(f) fd.append('image', f);
-  const r=await fetch('/api/submissions',{method:'POST',headers:authHeaders(),body:fd});
-  const j=await r.json();
-  document.getElementById('subMsg').textContent = r.ok? 'Submitted #'+j.id+' status '+j.status : j.detail||JSON.stringify(j);
-  if(r.ok) loadMine();
+  const btn=$('submitBtn'); btn.disabled=true; btn.innerHTML='<span class="spin"></span>Submitting';
+  try{
+    const r=await fetch('/api/submissions',{method:'POST',headers:authHeaders(),body:fd});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){ toast(`Result #${j.id} submitted · ${human(j.status)}`); loadMine(); }
+    else toast(typeof j.detail==='string'?j.detail:'Could not submit this result','err');
+  } finally { btn.disabled=false; btn.textContent='Submit result'; }
 }
+
 async function viewSub(id){
   const r=await fetch('/api/submissions/'+id,{headers:authHeaders()});
-  const j=await r.json();
-  alert(JSON.stringify(j, null, 2).slice(0, 2000));
+  if(!r.ok){ toast('Could not open this submission','err'); return; }
+  const s=await r.json();
+  const m=s.manual_data||{}, parties=Object.entries(m.parties||{});
+  const checks=s.verification_report||[];
+  openDrawer(`Result #${s.id}`, `${pill(s.status)} <span style="margin-left:8px">${fmtDate(s.created_at)}</span>`, `
+    <div class="drawer-section"><h3>Your figures</h3>
+      <table class="data"><tbody>
+        ${parties.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${Number(v).toLocaleString()}</td></tr>`).join('')}
+        <tr><td class="muted">Valid votes</td><td class="r">${m.valid!=null?Number(m.valid).toLocaleString():'—'}</td></tr>
+        <tr><td class="muted">Rejected votes</td><td class="r">${m.rejected!=null?Number(m.rejected).toLocaleString():'—'}</td></tr>
+      </tbody></table>
+    </div>
+    ${checks.length?`<div class="drawer-section"><h3>Checks</h3><table class="data"><tbody>${checks.map(c=>`<tr><td>${esc(human(c.check||c.name))}</td><td class="r">${pill(c.status)}</td></tr>`).join('')}</tbody></table></div>`:''}
+    ${s.image_path?`<div class="drawer-section"><h3>EC8A photo</h3><a href="/${esc(s.image_path)}" target="_blank" rel="noopener"><img class="figure-img" src="/${esc(s.image_path)}" alt="Submitted EC8A sheet" onerror="this.closest('.drawer-section').remove()"/></a></div>`:''}`);
 }
-loadMine();
+
+async function boot(){
+  me = await fetchMe();
+  $('authView').hidden = !!me;
+  $('appView').hidden = !me;
+  if(me){
+    if(me.full_name && !v_full.value) v_full.value=me.full_name;
+    loadMine();
+  }
+}
+boot();
 </script>
 {% endblock %}

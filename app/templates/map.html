@@ -1,43 +1,45 @@
 {% extends "base.html" %}
 {% block title %}Map — Result Trail{% endblock %}
+{% block body_class %}nav-float map-page{% endblock %}
 {% block content %}
-<div class="card">
-  <h3 style="margin:0">Geographical monitoring</h3>
-  <div class="muted">Filter by state. Markers show polling units; colour shows submission status.</div>
-  <div style="display:flex;gap:8px;margin-top:8px">
-    <select id="state"><option value="">All states</option></select>
-    <button class="btn" onclick="loadMap()">Load</button>
-  </div>
-  <div id="map" style="margin-top:10px"></div>
-  <div id="legend" class="muted" style="margin-top:6px">Blue=submitted, orange=flagged, green=published.</div>
-</div>
+<div id="map" class="map map-full" aria-label="Map of polling units"></div>
+
+<form class="map-overlay" onsubmit="loadMap();return false">
+  <select id="state" aria-label="State" onchange="loadMap()"><option value="">All states</option></select>
+  <span class="count" id="count"><span class="spin"></span></span>
+</form>
 {% endblock %}
+
 {% block scripts %}
 <script>
 let map, markers=[];
 function init(){
-  map=L.map('map').setView([9.08,7.48],6);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM'}).addTo(map);
+  map=makeMap('map', {scrollWheelZoom:true, zoomPosition:'bottomright'});
   fetch('/api/polling-units/meta/states').then(r=>r.json()).then(states=>{
     const s=document.getElementById('state');
-    states.forEach(st=>{ const o=document.createElement('option'); o.value=st; o.textContent=st; s.appendChild(o); });
+    states.forEach(st=>s.add(new Option(st,st)));
   });
   loadMap();
 }
 async function loadMap(){
   const state=document.getElementById('state').value;
+  const count=document.getElementById('count');
+  count.innerHTML='<span class="spin"></span>';
   const url=new URL('/api/polling-units', location.origin);
   if(state) url.searchParams.set('state', state);
   url.searchParams.set('limit','300');
-  const r=await fetch(url); const data=await r.json();
+  let data=[];
+  try{ data=await fetch(url).then(r=>r.json()); }catch(e){ count.textContent=''; toast('Could not load polling units','err'); return; }
   markers.forEach(m=>map.removeLayer(m)); markers=[];
   data.forEach(p=>{
     if(!p.lat||!p.lng) return;
-    const m=L.marker([p.lat,p.lng]).addTo(map);
-    m.bindPopup(`<b>${p.code}</b><br>${p.name}<br>${p.state}/${p.lga}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank">Directions</a>`);
+    const m=dot(p.lat,p.lng,null,5).addTo(map);
+    m.bindPopup(`<div class="pop-title">${esc(p.name)}</div><div class="pop-sub">${esc(p.code)} · ${esc(p.lga)}, ${esc(p.state)}</div>
+      <div class="pop-actions"><a class="btn sm" href="${directionsUrl(p.lat,p.lng)}" target="_blank" rel="noopener">Directions</a></div>`);
     markers.push(m);
   });
-  if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
+  count.textContent = `${markers.length.toLocaleString()} polling unit${markers.length===1?'':'s'}`;
+  if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.15), {paddingTopLeft:[0,70], paddingBottomRight:[0,70]});
 }
 init();
 </script>

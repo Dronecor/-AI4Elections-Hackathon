@@ -44,6 +44,7 @@ templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 # check_dir=False lets the service start even if the disk is not yet mounted
 app.mount("/uploads", StaticFiles(directory="uploads", check_dir=False), name="uploads")
 app.mount("/outputs", StaticFiles(directory="outputs", check_dir=False), name="outputs")
+app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 
 # Routers
 app.include_router(auth_router.router)

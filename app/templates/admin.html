@@ -1,572 +1,402 @@
 {% extends "base.html" %}
-{% block title %}Senior/Admin — Result Trail{% endblock %}
+{% block title %}Review — Result Trail{% endblock %}
 {% block content %}
-<div class="card">
-  <h3 style="margin:0">Senior / Admin portal</h3>
-  <div class="muted">Demo: admin@resulttrail.ng / Admin123! — senior@resulttrail.ng / Senior123!</div>
-  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-    <input id="email" class="input" placeholder="Email" style="max-width:240px"/>
-    <input id="password" class="input" type="password" placeholder="Password" style="max-width:200px"/>
-    <button class="btn" onclick="login()">Login</button>
-    <span id="authMsg" class="muted" style="align-self:center"></span>
-  </div>
-  <div id="globalMsg" style="margin-top:8px"></div>
-</div>
 
-<div id="adminMain" style="display:none">
-  <!-- Stats -->
-  <div class="grid2">
-    <div class="card">
-      <h3 style="margin:0">Flags & Alerts — stats</h3>
-      <div id="flagStats" class="muted">Loading…</div>
-      <div id="flagStatsErr" class="err" style="display:none;margin-top:6px;padding:6px;border-radius:8px"></div>
-    </div>
-    <div class="card">
-      <h3 style="margin:0">Result Verification — stats</h3>
-      <div id="resultStats" class="muted">Loading…</div>
-      <div id="resultStatsErr" class="err" style="display:none;margin-top:6px;padding:6px;border-radius:8px"></div>
+<!-- Signed out -->
+<section id="authView" class="auth rise" hidden>
+  <img class="logo" src="/static/img/logo.svg" alt="" width="56" height="56"/>
+  <h1>Review results</h1>
+  <p class="lede">For senior officials and administrators.</p>
+  <form onsubmit="login();return false">
+    <input id="email" type="email" placeholder="Email" autocomplete="email" required/>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required/>
+    <button class="btn block" type="submit">Sign in</button>
+  </form>
+  <div class="demo">
+    <button type="button" class="btn sm secondary" onclick="demo('admin@resulttrail.ng','Admin123!')">Demo admin</button>
+    <button type="button" class="btn sm secondary" onclick="demo('senior@resulttrail.ng','Senior123!')">Demo senior</button>
+  </div>
+</section>
+
+<!-- Signed in -->
+<div id="adminMain" hidden>
+  <section class="page-head rise" style="padding-bottom:28px">
+    <h1 class="title">Review.</h1>
+  </section>
+
+  <div id="resultStats" class="stats rise rise-2"></div>
+
+  <div class="row rise rise-3" style="margin:56px 0 24px">
+    <div class="seg" role="tablist">
+      <button type="button" id="tabResults" role="tab" onclick="switchTab('results')">Results</button>
+      <button type="button" id="tabFlags" role="tab" onclick="switchTab('flags')">Flags<span class="count" id="flagCount"></span></button>
+      <button type="button" id="tabPending" role="tab" onclick="switchTab('pending')">Officials &amp; map<span class="count" id="pendingCount"></span></button>
     </div>
   </div>
 
-  <!-- Navigation tabs -->
-  <div class="card" style="padding:8px; display:flex; gap:6px; flex-wrap:wrap">
-    <button class="btn" id="tabFlags" onclick="switchTab('flags')" style="background:#0f766e">Flags & Alerts</button>
-    <button class="btn" id="tabResults" onclick="switchTab('results')" style="background:#334155">Result Verification</button>
-    <button class="btn" id="tabPending" onclick="switchTab('pending')" style="background:#334155">Officials & Map</button>
-  </div>
-
-  <!-- Flags & Alerts dashboard -->
-  <div id="panelFlags" class="card">
-    <h3 style="margin:0">Flags & Alerts dashboard</h3>
-    <div class="muted" style="font-size:12px">Filters: type, severity, status, state, LGA, PU, date range. Click a row for detail and investigation.</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:10px">
-      <select id="f_type"><option value="">All types</option></select>
-      <select id="f_severity"><option value="">All severities</option><option value="critical">critical</option><option value="high">high</option><option value="error">error</option><option value="warning">warning</option><option value="medium">medium</option><option value="info">info</option></select>
-      <select id="f_status"><option value="">All statuses</option><option value="open">open</option><option value="under_review">under_review</option><option value="investigating">investigating</option><option value="resolved">resolved</option><option value="dismissed">dismissed</option></select>
-      <input id="f_q" class="input" placeholder="Search title, type, PU"/>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:8px;margin-top:8px">
-      <select id="f_state"><option value="">All states</option></select>
-      <select id="f_lga"><option value="">All LGAs</option></select>
-      <input id="f_pu" class="input" placeholder="PU code e.g. SIM-00129"/>
-      <input id="f_date_from" class="input" type="date"/>
-      <input id="f_date_to" class="input" type="date"/>
-    </div>
-    <div style="display:flex;gap:8px;margin-top:8px">
-      <button class="btn" onclick="loadFlags()">Apply filters</button>
-      <button class="btn" style="background:#64748b" onclick="resetFlagFilters()">Reset</button>
-      <span id="flagLoading" class="muted" style="align-self:center;display:none">Loading…</span>
-      <span id="flagErr" class="err" style="display:none;padding:6px 8px;border-radius:8px;align-self:center"></span>
-      <span id="flagOk" class="ok" style="display:none;padding:6px 8px;border-radius:8px;align-self:center"></span>
-    </div>
-    <div style="overflow:auto;margin-top:10px">
-      <table>
-        <thead><tr><th>ID</th><th>Type</th><th>Severity</th><th>Status</th><th>PU / Location</th><th>Submission</th><th>Created</th></tr></thead>
-        <tbody id="flagRows"><tr><td colspan="7" class="muted">Login and load</td></tr></tbody>
+  <!-- Results -->
+  <section id="panelResults" hidden>
+    <form class="tray filter-tray results-tray" onsubmit="loadResults();return false">
+      <select id="r_status" aria-label="Status"><option value="">Any status</option><option value="submitted">Submitted</option><option value="flagged">Flagged</option><option value="reviewed">Reviewed</option><option value="approved">Approved</option><option value="published">Published</option><option value="rejected">Rejected</option><option value="pending_review">Pending review</option><option value="ready_for_verification">Ready for verification</option></select>
+      <select id="r_state" aria-label="State"><option value="">All states</option></select>
+      <select id="r_lga" aria-label="LGA"><option value="">All LGAs</option></select>
+      <input id="r_q" placeholder="Unit name, code or ward" aria-label="Search"/>
+      <input id="r_date_from" type="date" aria-label="From date"/>
+      <input id="r_date_to" type="date" aria-label="To date"/>
+      <button class="btn" type="submit">Apply</button>
+    </form>
+    <div class="table-wrap" style="margin-top:20px">
+      <table class="data">
+        <thead><tr><th>Result</th><th>Status</th><th>Polling unit</th><th>Location</th><th class="r">Flags</th><th>Submitted</th></tr></thead>
+        <tbody id="resultRows"></tbody>
       </table>
     </div>
-  </div>
+  </section>
 
-  <!-- Result Verification section -->
-  <div id="panelResults" class="card" style="display:none">
-    <h3 style="margin:0">Result Verification</h3>
-    <div class="muted" style="font-size:12px">Review submissions, compare manual vs AI, check verification report and flags, then approve, reject or publish. Filters: status, state, LGA, PU, date.</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:10px">
-      <select id="r_status"><option value="">All statuses</option><option value="submitted">submitted</option><option value="flagged">flagged</option><option value="reviewed">reviewed</option><option value="approved">approved</option><option value="published">published</option><option value="rejected">rejected</option><option value="pending_review">pending_review</option><option value="ready_for_verification">ready_for_verification</option></select>
-      <select id="r_state"><option value="">All states</option></select>
-      <select id="r_lga"><option value="">All LGAs</option></select>
-      <input id="r_q" class="input" placeholder="Search PU code, ward, name"/>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:8px">
-      <input id="r_pu" class="input" placeholder="PU code"/>
-      <input id="r_date_from" class="input" type="date"/>
-      <input id="r_date_to" class="input" type="date"/>
-      <button class="btn" onclick="loadResults()">Apply</button>
-    </div>
-    <div style="display:flex;gap:8px;margin-top:8px">
-      <span id="resultLoading" class="muted" style="display:none">Loading…</span>
-      <span id="resultErr" class="err" style="display:none;padding:6px 8px;border-radius:8px"></span>
-      <span id="resultOk" class="ok" style="display:none;padding:6px 8px;border-radius:8px"></span>
-    </div>
-    <div style="overflow:auto;margin-top:10px">
-      <table>
-        <thead><tr><th>ID</th><th>Status</th><th>PU</th><th>State / LGA</th><th>Flags</th><th>Created</th><th>Actions</th></tr></thead>
-        <tbody id="resultRows"><tr><td colspan="7" class="muted">Login and load</td></tr></tbody>
+  <!-- Flags -->
+  <section id="panelFlags" hidden>
+    <div id="flagStats" class="stats" style="margin-bottom:32px"></div>
+    <form class="tray filter-tray" onsubmit="loadFlags();return false">
+      <select id="f_type" aria-label="Type"><option value="">Any type</option></select>
+      <select id="f_severity" aria-label="Severity"><option value="">Any severity</option><option value="critical">Critical</option><option value="high">High</option><option value="error">Error</option><option value="warning">Warning</option><option value="medium">Medium</option><option value="info">Info</option></select>
+      <select id="f_status" aria-label="Status"><option value="">Any status</option><option value="open">Open</option><option value="under_review">Under review</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select>
+      <input id="f_q" placeholder="Search" aria-label="Search flags"/>
+      <select id="f_state" aria-label="State"><option value="">All states</option></select>
+      <select id="f_lga" aria-label="LGA"><option value="">All LGAs</option></select>
+      <input id="f_pu" placeholder="Unit code" aria-label="Polling unit code"/>
+      <input id="f_date_from" type="date" aria-label="From date"/>
+      <input id="f_date_to" type="date" aria-label="To date"/>
+      <div class="row" style="gap:8px;flex-wrap:nowrap">
+        <button class="btn" type="submit" style="flex:1">Apply</button>
+        <button class="btn secondary" type="button" onclick="resetFlagFilters()">Reset</button>
+      </div>
+    </form>
+    <div class="table-wrap" style="margin-top:20px">
+      <table class="data">
+        <thead><tr><th>Flag</th><th>Type</th><th>Severity</th><th>Status</th><th>Polling unit</th><th>Result</th><th>Raised</th></tr></thead>
+        <tbody id="flagRows"></tbody>
       </table>
     </div>
-  </div>
+  </section>
 
-  <!-- Detail drawer (shared) -->
-  <div id="detailCard" class="card" style="display:none">
-    <div style="display:flex;gap:8px;align-items:center">
-      <h3 style="margin:0;flex:1" id="detailTitle">Detail</h3>
-      <a id="detailOpenPage" href="#" target="_blank" class="muted" style="font-size:12px">Open full page</a>
-      <button class="btn" style="background:#64748b;padding:6px 10px" onclick="closeDetail()">Close</button>
+  <!-- Officials & map -->
+  <section id="panelPending" hidden>
+    <div id="dash" class="stats" style="margin-bottom:32px"></div>
+    <div id="map" class="map" style="height:440px"></div>
+    <div class="legend" style="margin-top:12px">
+      <span><i style="background:#235BE6"></i>Submitted</span><span><i style="background:#CA8A04"></i>Flagged</span><span><i style="background:#007345"></i>Published</span>
     </div>
-    <div id="detailBody" style="margin-top:10px"></div>
-    <!-- Investigation UI -->
-    <div id="investigationBox" class="card" style="background:#f8fafc;margin-top:12px">
-      <h4 style="margin:0">Investigation & resolution</h4>
-      <div class="muted" style="font-size:12px">Assign, review, resolve or dismiss flags. Provide a reason for audit trail.</div>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-        <input id="invReason" class="input" placeholder="Reason / note (required for dismiss)" style="flex:1;min-width:200px"/>
-        <button class="btn" onclick="flagAction('review')">Mark under review</button>
-        <button class="btn" style="background:#16a34a" onclick="flagAction('resolve')">Resolve</button>
-        <button class="btn" style="background:#dc2626" onclick="flagAction('dismiss')">Dismiss</button>
+    <div class="cols section" style="margin-top:72px">
+      <div>
+        <div class="section-head"><h2>Recent submissions</h2></div>
+        <div id="subs"></div>
       </div>
-      <div id="invMsg" style="margin-top:6px"></div>
-    </div>
-    <!-- Approval / publish actions -->
-    <div id="approvalBox" class="card" style="background:#fffbeb;margin-top:12px">
-      <h4 style="margin:0">Approval & publication</h4>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-        <input id="approvalNote" class="input" placeholder="Note for review / approval / publish" style="flex:1;min-width:200px"/>
-        <button class="btn" onclick="resultAction('review')">Mark reviewed</button>
-        <button class="btn" style="background:#16a34a" onclick="resultAction('approve')">Approve</button>
-        <button class="btn" style="background:#dc2626" onclick="resultAction('reject')">Reject</button>
-        <button class="btn" style="background:#0f766e" onclick="resultAction('publish')">Publish</button>
-        <button class="btn" style="background:#475569" onclick="resultAction('unpublish')">Unpublish</button>
-      </div>
-      <div id="approvalMsg" style="margin-top:6px"></div>
-    </div>
-    <!-- Audit history -->
-    <div class="card" style="margin-top:12px">
-      <h4 style="margin:0">Audit history</h4>
-      <div id="auditHistory" class="muted">No history loaded</div>
-    </div>
-  </div>
-
-  <!-- Pending verifications + Map (kept) -->
-  <div id="panelPending">
-    <div class="grid2">
-      <div class="card">
-        <h3 style="margin:0">Dashboard overview</h3>
-        <div id="dash" class="muted">Loading…</div>
-      </div>
-      <div class="card">
-        <h3 style="margin:0">Map — submissions by PU</h3>
-        <div id="map"></div>
+      <div>
+        <div class="section-head"><h2>Verification requests</h2></div>
+        <div id="pending"></div>
       </div>
     </div>
-    <div class="card">
-      <h3 style="margin:0">Official verifications — pending</h3>
-      <div id="pending"></div>
-    </div>
-    <div class="card">
-      <h3 style="margin:0">Recent submissions (quick view)</h3>
-      <div id="subs"></div>
-    </div>
-  </div>
+  </section>
 </div>
 {% endblock %}
+
 {% block scripts %}
+<script src="/static/js/review.js"></script>
 <script>
 let map, markers=[];
 let selectedFlag=null, selectedResult=null;
 let flagCache=[], resultCache=[];
+let currentTab='results', filtersWired=false;
+const $=id=>document.getElementById(id);
 
-function initMap(){
-  map=L.map('map').setView([9.08,7.48],6);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM'}).addTo(map);
-}
-initMap();
-
-function showMsg(el, text, kind){
-  const n=document.getElementById(el);
-  if(!n) return;
-  n.textContent=text;
-  n.style.display=text?'':'none';
-  n.className=kind||'muted';
-}
-function showGlobal(text, kind){
-  const el=document.getElementById('globalMsg');
-  el.textContent=text;
-  el.className=kind||'muted';
-  if(text) el.style.cssText='padding:8px;border-radius:8px;'+(kind==='err'?'background:#fee2e2;color:#991b1b':kind==='ok'?'background:#dcfce7;color:#166534':'');
-  else el.textContent='';
-}
+function demo(e,p){ $('email').value=e; $('password').value=p; login(); }
 
 async function login(){
   const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:password.value})});
-  const j=await r.json();
-  if(r.ok){ localStorage.setItem('token', j.access_token); document.getElementById('authMsg').textContent='Logged in'; showGlobal('Logged in as '+email.value,'ok'); fetchMe(); enableAdmin(); loadAll(); }
-  else { document.getElementById('authMsg').textContent=j.detail||JSON.stringify(j); showGlobal(j.detail||'Login failed','err'); }
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){ toast(typeof j.detail==='string'?j.detail:'Email or password is incorrect','err'); return; }
+  localStorage.setItem('token', j.access_token);
+  const me=await fetchMe();
+  if(!me || !['admin','senior'].includes(me.role)){ toast('This account can’t review results','err'); return; }
+  toast('Signed in'); enableAdmin(); loadAll();
 }
 function enableAdmin(){
-  document.getElementById('adminMain').style.display='';
+  $('authView').hidden=true; $('adminMain').hidden=false;
+  if(!map){ map=makeMap('map'); }
+  switchTab(currentTab, true);
 }
-function switchTab(name){
-  document.getElementById('panelFlags').style.display = name==='flags'?'':'none';
-  document.getElementById('panelResults').style.display = name==='results'?'':'none';
-  document.getElementById('panelPending').style.display = name==='pending'?'':'none';
-  document.getElementById('tabFlags').style.background = name==='flags'?'#0f766e':'#334155';
-  document.getElementById('tabResults').style.background = name==='results'?'#0f766e':'#334155';
-  document.getElementById('tabPending').style.background = name==='pending'?'#0f766e':'#334155';
+function switchTab(name, silent){
+  currentTab=name;
+  $('panelResults').hidden = name!=='results';
+  $('panelFlags').hidden = name!=='flags';
+  $('panelPending').hidden = name!=='pending';
+  [['tabResults','results'],['tabFlags','flags'],['tabPending','pending']].forEach(([id,n])=>{ $(id).classList.toggle('on', n===name); $(id).setAttribute('aria-selected', n===name); });
+  if(name==='pending') setTimeout(()=>{ if(!map) return; map.invalidateSize(); if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2), {maxZoom:8}); }, 60);
+  if(silent) return;
   if(name==='flags') loadFlags();
   if(name==='results') loadResults();
   if(name==='pending') loadPending();
 }
 
 async function loadAll(){
-  enableAdmin();
   await Promise.all([loadFlagStats(), loadResultStats(), loadFlags(), loadResults(), loadPending(), loadFilterOptions()]);
 }
 
 async function loadFilterOptions(){
-  const h=authHeaders();
-  // flag type options from known categories
   const types = ["manual_vs_ai_mismatch","low_ocr_confidence","mathematical_inconsistency","missing_information","duplicate_submission","location_discrepancy","unverified_official","polling_unit_mismatch","poor_image_quality","party_votes_equal_valid_votes","ballot_accounting_total_used","ballot_balance_issued","accredited_le_registered","used_le_accredited","valid_le_accredited","missing_registered","missing_accredited","missing_total_valid","flag_accredited_gt_registered","flag_sum_mismatch"];
-  const sel=document.getElementById('f_type');
-  // keep existing but add if not there
-  types.forEach(t=>{ if(![...sel.options].some(o=>o.value===t)){ const o=document.createElement('option'); o.value=t;o.textContent=t; sel.appendChild(o);} });
-  // states
+  const sel=$('f_type');
+  types.forEach(t=>{ if(![...sel.options].some(o=>o.value===t)) sel.add(new Option(human(t).replace(/^./,c=>c.toUpperCase()), t)); });
   try{
-    const r=await fetch('/api/polling-units/meta/states');
-    if(r.ok){
-      const states=await r.json();
-      ['f_state','r_state'].forEach(id=>{
-        const s=document.getElementById(id);
-        const cur=s.value;
-        s.innerHTML='<option value="">All states</option>';
-        states.forEach(st=>{ const o=document.createElement('option'); o.value=st; o.textContent=st; s.appendChild(o); });
-        if(cur) s.value=cur;
-      });
-    }
+    const states=await fetch('/api/polling-units/meta/states').then(r=>r.json());
+    ['f_state','r_state'].forEach(id=>{
+      const s=$(id), cur=s.value;
+      s.innerHTML='<option value="">All states</option>';
+      states.forEach(st=>s.add(new Option(st,st)));
+      if(cur) s.value=cur;
+    });
   }catch(e){}
-  // wire state->lga cascade
-  document.getElementById('f_state').addEventListener('change', async e=>{
-    const l=document.getElementById('f_lga'); l.innerHTML='<option value="">All LGAs</option>';
+  if(filtersWired) return; filtersWired=true;
+  const cascade=(stateId,lgaId)=>$(stateId).addEventListener('change', async e=>{
+    const l=$(lgaId); l.innerHTML='<option value="">All LGAs</option>';
     if(!e.target.value) return;
-    try{ const r=await fetch('/api/polling-units/meta/lgas?state='+encodeURIComponent(e.target.value)); if(r.ok){ const lgas=await r.json(); lgas.forEach(x=>{ const o=document.createElement('option'); o.value=x; o.textContent=x; l.appendChild(o); }); } }catch(e){}
+    try{ const lgas=await fetch('/api/polling-units/meta/lgas?state='+encodeURIComponent(e.target.value)).then(r=>r.json()); lgas.forEach(x=>l.add(new Option(x,x))); }catch(e){}
   });
-  document.getElementById('r_state').addEventListener('change', async e=>{
-    const l=document.getElementById('r_lga'); l.innerHTML='<option value="">All LGAs</option>';
-    if(!e.target.value) return;
-    try{ const r=await fetch('/api/polling-units/meta/lgas?state='+encodeURIComponent(e.target.value)); if(r.ok){ const lgas=await r.json(); lgas.forEach(x=>{ const o=document.createElement('option'); o.value=x; o.textContent=x; l.appendChild(o); }); } }catch(e){}
-  });
+  cascade('f_state','f_lga'); cascade('r_state','r_lga');
+  ['r_status','r_state','r_lga'].forEach(id=>$(id).addEventListener('change', ()=>loadResults()));
+  ['f_type','f_severity','f_status','f_state','f_lga'].forEach(id=>$(id).addEventListener('change', ()=>loadFlags()));
 }
 
-function sevClass(s){
-  if(!s) return 'warn';
-  s=s.toLowerCase();
-  if(s==='critical'||s==='error'||s==='high') return 'err';
-  if(s==='warning'||s==='medium') return 'warn';
-  return 'ok';
-}
-function statusClass(s){
-  if(!s) return 'warn';
-  if(s==='resolved'||s==='approved'||s==='published') return 'ok';
-  if(s==='open'||s==='flagged'||s==='submitted') return 'warn';
-  if(s==='dismissed'||s==='rejected') return 'err';
-  return 'warn';
-}
+function stat(n, label, tone){ return `<div class="stat ${n>0?tone||'':''}"><b>${Number(n||0).toLocaleString()}</b><span>${label}</span></div>`; }
 
 async function loadFlagStats(){
-  const el=document.getElementById('flagStats'); const errEl=document.getElementById('flagStatsErr');
-  el.textContent='Loading…'; errEl.style.display='none';
   try{
     const r=await fetch('/api/admin/flags/stats',{headers:authHeaders()});
     const j=await r.json();
-    if(!r.ok) throw new Error(j.detail||JSON.stringify(j));
-    el.innerHTML=`Total: <b>${j.total}</b> — Open: <b>${j.open}</b> — Under review: <b>${j.under_review||j.investigating||0}</b> — Resolved: <b>${j.resolved}</b> — Dismissed: <b>${j.dismissed}</b><br>Critical: <b>${j.critical}</b> — High: <b>${j.high}</b> — Error: <b>${j.error||0}</b>`;
-  }catch(e){ el.textContent='Failed to load'; errEl.textContent=e.message; errEl.style.display=''; }
+    if(!r.ok) throw new Error(j.detail||'Could not load flag counts');
+    $('flagStats').innerHTML = stat(j.open,'Open','hot') + stat(j.under_review||j.investigating||0,'Under review') + stat(j.critical,'Critical','bad') + stat(j.high,'High','bad') + stat(j.error||0,'Errors','bad') + stat(j.resolved,'Resolved','good') + stat(j.dismissed,'Dismissed');
+    $('flagCount').textContent = j.open ? j.open : '';
+  }catch(e){ $('flagStats').innerHTML=''; toast(e.message,'err'); }
 }
 async function loadResultStats(){
-  const el=document.getElementById('resultStats'); const errEl=document.getElementById('resultStatsErr');
-  el.textContent='Loading…'; errEl.style.display='none';
   try{
     const r=await fetch('/api/admin/results/stats',{headers:authHeaders()});
     const j=await r.json();
-    if(!r.ok) throw new Error(j.detail||JSON.stringify(j));
-    el.innerHTML=`Total: <b>${j.total||0}</b> — Flagged: <b>${j.flagged||0}</b> — Pending review: <b>${j.pending_review||0}</b> — Reviewed: <b>${j.reviewed||0}</b> — Approved: <b>${j.approved||0}</b> — Published: <b>${j.published||0}</b> — Rejected: <b>${j.rejected||0}</b>`;
-  }catch(e){ el.textContent='Failed to load'; errEl.textContent=e.message; errEl.style.display=''; }
+    if(!r.ok) throw new Error(j.detail||'Could not load result counts');
+    $('resultStats').innerHTML = stat(j.total,'Results') + stat(j.flagged,'Flagged','hot') + stat((j.pending_review||0)+(j.submitted||0),'Awaiting review') + stat(j.reviewed,'Reviewed') + stat(j.approved,'Approved') + stat(j.published,'Published','good') + stat(j.rejected,'Rejected','bad');
+  }catch(e){ $('resultStats').innerHTML=''; toast(e.message,'err'); }
 }
 
 function buildFlagQuery(){
-  const p=new URLSearchParams();
-  const v=id=>document.getElementById(id).value;
-  if(v('f_type')) p.set('flag_type', v('f_type'));
-  if(v('f_severity')) p.set('severity', v('f_severity'));
-  if(v('f_status')) p.set('status', v('f_status'));
-  if(v('f_state')) p.set('state', v('f_state'));
-  if(v('f_lga')) p.set('lga', v('f_lga'));
-  if(v('f_pu')) p.set('pu_code', v('f_pu'));
-  if(v('f_q')) p.set('q', v('f_q'));
-  if(v('f_date_from')) p.set('date_from', v('f_date_from'));
-  if(v('f_date_to')) p.set('date_to', v('f_date_to'));
+  const p=new URLSearchParams(), v=id=>$(id).value;
+  [['f_type','flag_type'],['f_severity','severity'],['f_status','status'],['f_state','state'],['f_lga','lga'],['f_pu','pu_code'],['f_q','q'],['f_date_from','date_from'],['f_date_to','date_to']].forEach(([id,k])=>{ if(v(id)) p.set(k, v(id)); });
   return p.toString();
 }
+const loadingRow=cols=>`<tr class="empty-row"><td colspan="${cols}"><span class="spin"></span></td></tr>`;
+const emptyRow=(cols,html)=>`<tr class="empty-row"><td colspan="${cols}">${html}</td></tr>`;
+
 async function loadFlags(){
-  const tb=document.getElementById('flagRows');
-  const ld=document.getElementById('flagLoading'); const er=document.getElementById('flagErr'); const ok=document.getElementById('flagOk');
-  ld.style.display=''; er.style.display='none'; ok.style.display='none';
+  const tb=$('flagRows'); tb.innerHTML=loadingRow(7);
   try{
     const qs=buildFlagQuery();
     const r=await fetch('/api/admin/flags'+(qs?'?'+qs:''),{headers:authHeaders()});
     const j=await r.json();
-    if(!r.ok) throw new Error(j.detail||JSON.stringify(j));
+    if(!r.ok) throw new Error(j.detail||'Could not load flags');
     flagCache=j;
-    ok.textContent='Loaded '+j.length+' flags'; ok.style.display=''; ok.className='ok';
-    if(!j.length){ tb.innerHTML='<tr><td colspan="7" class="muted">No flags match filters</td></tr>'; ld.style.display='none'; return; }
+    if(!j.length){ tb.innerHTML=emptyRow(7, emptyState('flag','No flags', qs?'Nothing matches these filters.':'Nothing needs attention right now.', {tone:'green',compact:true})); return; }
     tb.innerHTML=j.map(f=>`
-      <tr style="cursor:pointer" onclick="openFlag(${f.id})">
-        <td>#${f.id}</td>
-        <td>${f.flag_type||f.category}</td>
-        <td><span class="pill ${sevClass(f.severity)}">${f.severity}</span></td>
-        <td><span class="pill ${statusClass(f.status)}">${f.status}</span></td>
-        <td>${f.pu_code||''} <span class="muted">${(f.state||'')}/${(f.lga||'')}</span></td>
-        <td>#${f.submission_id} <span class="pill ${statusClass(f.submission_status)}">${f.submission_status||''}</span></td>
-        <td class="muted" style="font-size:12px">${(f.created_at||'').slice(0,19)}</td>
+      <tr class="click" onclick="openFlag(${f.id})">
+        <td class="muted">#${f.id}</td>
+        <td>${sentence(f.flag_type||f.category)}</td>
+        <td>${pill(f.severity, sevClass(f.severity))}</td>
+        <td>${pill(f.status)}</td>
+        <td><span class="mono">${esc(f.pu_code||'')}</span><div class="small muted">${esc(f.lga||'')}${f.state?', '+esc(f.state):''}</div></td>
+        <td>#${f.submission_id} ${pill(f.submission_status)}</td>
+        <td class="muted small">${fmtDate(f.created_at)}</td>
       </tr>`).join('');
-  }catch(e){ er.textContent=e.message; er.style.display=''; er.className='err'; tb.innerHTML='<tr><td colspan="7" class="err">Error: '+e.message+'</td></tr>'; }
-  finally{ ld.style.display='none'; setTimeout(()=>{ ok.style.display='none'; }, 3000); }
+  }catch(e){ tb.innerHTML=emptyRow(7, `<span style="color:var(--red-ink)">${esc(e.message)}</span>`); }
 }
 function resetFlagFilters(){
-  ['f_type','f_severity','f_status','f_state','f_lga','f_pu','f_q','f_date_from','f_date_to'].forEach(id=>document.getElementById(id).value='');
-  document.getElementById('f_lga').innerHTML='<option value="">All LGAs</option>';
+  ['f_type','f_severity','f_status','f_state','f_lga','f_pu','f_q','f_date_from','f_date_to'].forEach(id=>$(id).value='');
+  $('f_lga').innerHTML='<option value="">All LGAs</option>';
   loadFlags();
 }
 
 function buildResultQuery(){
-  const p=new URLSearchParams();
-  const v=id=>document.getElementById(id).value;
-  if(v('r_status')) p.set('status', v('r_status'));
-  if(v('r_state')) p.set('state', v('r_state'));
-  if(v('r_lga')) p.set('lga', v('r_lga'));
-  if(v('r_pu')) p.set('pu_code', v('r_pu'));
-  if(v('r_q')) p.set('q', v('r_q'));
-  if(v('r_date_from')) p.set('date_from', v('r_date_from'));
-  if(v('r_date_to')) p.set('date_to', v('r_date_to'));
+  const p=new URLSearchParams(), v=id=>$(id).value;
+  [['r_status','status'],['r_state','state'],['r_lga','lga'],['r_q','q'],['r_date_from','date_from'],['r_date_to','date_to']].forEach(([id,k])=>{ if(v(id)) p.set(k, v(id)); });
   return p.toString();
 }
 async function loadResults(){
-  const tb=document.getElementById('resultRows');
-  const ld=document.getElementById('resultLoading'); const er=document.getElementById('resultErr'); const ok=document.getElementById('resultOk');
-  ld.style.display=''; er.style.display='none'; ok.style.display='none';
+  const tb=$('resultRows'); tb.innerHTML=loadingRow(6);
   try{
     const qs=buildResultQuery();
     const r=await fetch('/api/admin/results'+(qs?'?'+qs:''),{headers:authHeaders()});
     const j=await r.json();
-    if(!r.ok) throw new Error(j.detail||JSON.stringify(j));
+    if(!r.ok) throw new Error(j.detail||'Could not load results');
     resultCache=j;
-    ok.textContent='Loaded '+j.length+' results'; ok.style.display=''; ok.className='ok';
-    if(!j.length){ tb.innerHTML='<tr><td colspan="7" class="muted">No results match filters</td></tr>'; ld.style.display='none'; return; }
+    if(!j.length){ tb.innerHTML=emptyRow(6, emptyState('inbox','No results', qs?'Nothing matches these filters.':'Submitted results will appear here.', {compact:true})); return; }
     tb.innerHTML=j.map(s=>`
-      <tr style="cursor:pointer" onclick="openResult(${s.id})">
-        <td>#${s.id}</td>
-        <td><span class="pill ${statusClass(s.status)}">${s.status}</span></td>
-        <td>${s.pu_code||''} <span class="muted">${s.pu_name||''}</span></td>
-        <td>${s.state||''}/${s.lga||''}</td>
-        <td>${s.flag_count||0}</td>
-        <td class="muted" style="font-size:12px">${(s.created_at||'').slice(0,19)}</td>
-        <td><button class="btn" style="padding:4px 8px" onclick="event.stopPropagation();openResult(${s.id})">View</button> <a href="/results/${s.id}" target="_blank" class="muted" style="font-size:12px">Full page</a></td>
+      <tr class="click" onclick="openResult(${s.id})">
+        <td class="muted">#${s.id}</td>
+        <td>${pill(s.status)}</td>
+        <td><div style="font-weight:500">${esc(s.pu_name||'')}</div><div class="mono muted">${esc(s.pu_code||'')}</div></td>
+        <td class="muted">${esc(s.lga||'')}${s.state?', '+esc(s.state):''}</td>
+        <td class="r">${s.flag_count?`<span style="color:var(--orange-ink);font-weight:600">${s.flag_count}</span>`:'<span class="muted">0</span>'}</td>
+        <td class="muted small">${fmtDate(s.created_at)}</td>
       </tr>`).join('');
-  }catch(e){ er.textContent=e.message; er.style.display=''; er.className='err'; tb.innerHTML='<tr><td colspan="7" class="err">Error: '+e.message+'</td></tr>'; }
-  finally{ ld.style.display='none'; setTimeout(()=>{ ok.style.display='none'; }, 2500); }
+  }catch(e){ tb.innerHTML=emptyRow(6, `<span style="color:var(--red-ink)">${esc(e.message)}</span>`); }
 }
 
 async function loadPending(){
   const h=authHeaders();
   try{
     const [pending, subs]=await Promise.all([
-      fetch('/api/verification/pending',{headers:h}).then(r=>r.json()).catch(()=>[]),
-      fetch('/api/submissions',{headers:h}).then(r=>r.json()).catch(()=>[]),
+      fetch('/api/verification/pending',{headers:h}).then(r=>r.ok?r.json():[]).catch(()=>[]),
+      fetch('/api/submissions',{headers:h}).then(r=>r.ok?r.json():[]).catch(()=>[]),
     ]);
-    const dash=document.getElementById('dash');
-    dash.innerHTML=`Pending verifications: ${pending.length||0}<br>Submissions: ${subs.length||0}<br>Flagged: ${subs.filter(s=>s.status==='flagged').length}<br>Published: ${subs.filter(s=>s.status==='published').length}`;
-    document.getElementById('pending').innerHTML = (pending||[]).map(v=>`
-      <div style="border-bottom:1px solid #e5e7eb;padding:8px 0">
-        <b>${v.full_name}</b> ${v.pu_code} <span class="pill warn">${v.status}</span>
-        <div class="muted" style="font-size:12px">${v.state}/${v.lga} — ${v.id_number}</div>
-        <div style="margin-top:4px"><button class="btn" style="padding:4px 8px" onclick="reviewVerif(${v.id},'verified')">Approve</button> <button class="btn" style="background:#dc2626;padding:4px 8px" onclick="reviewVerif(${v.id},'rejected')">Reject</button></div>
-      </div>`).join('')||'<span class="muted">None</span>';
-    document.getElementById('subs').innerHTML = (subs||[]).slice(0,20).map(s=>`
-      <div style="border-bottom:1px solid #e5e7eb;padding:8px 0;cursor:pointer" onclick="openResult(${s.id})">
-        #${s.id} <span class="pill ${statusClass(s.status)}">${s.status}</span> PU ${s.pu_id} <span class="muted">${s.created_at||''}</span>
-      </div>`).join('')||'<span class="muted">None</span>';
+    $('pendingCount').textContent = pending.length ? pending.length : '';
+    $('dash').innerHTML = stat(pending.length,'Verification requests','hot') + stat(subs.length,'Submissions') + stat(subs.filter(s=>s.status==='flagged').length,'Flagged','hot') + stat(subs.filter(s=>s.status==='published').length,'Published','good');
+    $('pending').innerHTML = pending.length
+      ? `<div class="list">${pending.map(v=>`
+        <div class="item">
+          <div class="avatar" style="width:36px;height:36px">${esc((v.full_name||'?').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>
+          <div class="item-main">
+            <div class="item-title">${esc(v.full_name)}</div>
+            <div class="item-sub"><span class="mono">${esc(v.pu_code)}</span> · ${esc(v.lga)}, ${esc(v.state)} · ID ${esc(v.id_number)}</div>
+          </div>
+          <button class="btn sm success" onclick="reviewVerif(${v.id},'verified')">Approve</button>
+          <button class="btn sm danger" onclick="reviewVerif(${v.id},'rejected')">Reject</button>
+        </div>`).join('')}</div>`
+      : emptyState('shield','No requests waiting','New officials asking for verification appear here.', {tone:'green', compact:true});
+    $('subs').innerHTML = subs.length
+      ? `<div class="list">${subs.slice(0,12).map(s=>`
+        <div class="item click" onclick="openResult(${s.id})">
+          <div class="item-main"><div class="item-title">Result #${s.id}</div><div class="item-sub">${fmtDate(s.created_at)}</div></div>
+          ${pill(s.status)}${icon('chev','chev')}
+        </div>`).join('')}</div>`
+      : emptyState('inbox','No submissions yet','', {compact:true});
     plotSubs(subs);
-  }catch(e){
-    document.getElementById('dash').textContent='Failed: '+e.message;
-  }
+  }catch(e){ toast('Could not load officials and map','err'); }
 }
 function plotSubs(subs){
+  if(!map) return;
   markers.forEach(m=>map.removeLayer(m)); markers=[];
   subs.forEach(s=>{
     if(!s.lat||!s.lng) return;
-    const c=s.status==='published'?'green':s.status==='flagged'?'orange':'blue';
-    const m=L.circleMarker([s.lat,s.lng],{radius:8,color:c,fillOpacity:.7}).addTo(map);
-    m.bindPopup(`#${s.id} ${s.status}<br><a href="#" onclick="openResult(${s.id});return false">Open</a>`);
+    const m=dot(s.lat,s.lng, MARKER_COLORS[s.status]||MARKER_COLORS.default).addTo(map);
+    m.bindPopup(`<div class="pop-title">Result #${s.id}</div><div class="pop-sub">${esc(human(s.status))}</div><div class="pop-actions"><button class="btn sm" onclick="openResult(${s.id})">Open</button></div>`);
     markers.push(m);
   });
-  if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
+  if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2), {maxZoom:8});
 }
 async function reviewVerif(id, action){
-  const r=await fetch(`/api/verification/${id}/review`,{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({action, reason: 'admin review'})});
-  const j=await r.json(); showGlobal(r.ok? 'Verification '+j.status : j.detail,'err'===!r.ok?'err':'ok'); loadPending();
+  const r=await fetch(`/api/verification/${id}/review`,{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({action, reason:'admin review'})});
+  const j=await r.json().catch(()=>({}));
+  if(r.ok) toast(action==='verified'?'Official verified':'Request rejected'); else toast(j.detail||'Could not update this request','err');
+  loadPending();
 }
 
-// Detail handling
-function closeDetail(){ document.getElementById('detailCard').style.display='none'; selectedFlag=null; selectedResult=null; }
+/* ---------- detail drawer ---------- */
+function closeDetail(){ closeDrawer(); }
+function onDrawerClose(){ selectedFlag=null; selectedResult=null; }
+const fullPageLink=id=>`<a class="btn sm secondary" href="/results/${id}" target="_blank" rel="noopener">${icon('arrow')}Full page</a>`;
 
 async function openFlag(id){
-  showGlobal('Loading flag #'+id,'');
   try{
     const r=await fetch('/api/admin/flags/'+id,{headers:authHeaders()});
     const j=await r.json();
-    if(!r.ok) throw new Error(j.detail||JSON.stringify(j));
+    if(!r.ok) throw new Error(j.detail||'Could not open this flag');
     selectedFlag=j; selectedResult=null;
     renderFlagDetail(j);
-    showGlobal('Flag #'+id+' loaded','ok');
-  }catch(e){ showGlobal(e.message,'err'); }
+  }catch(e){ toast(e.message,'err'); }
 }
 function renderFlagDetail(f){
-  const card=document.getElementById('detailCard');
-  card.style.display='';
-  document.getElementById('detailTitle').textContent=`Flag #${f.id} — ${f.flag_type} — ${f.severity}`;
-  document.getElementById('detailOpenPage').href=`/results/${f.submission_id||f.submission?.id||''}`;
-  const sub=f.submission||{};
-  const pu=sub.pu||{};
-  const off=sub.official||{};
-  const other=(f.other_flags||[]).map(x=>`<tr><td>${x.flag_type}</td><td><span class="pill ${sevClass(x.severity)}">${x.severity}</span></td><td><span class="pill ${statusClass(x.status)}">${x.status}</span></td><td>${x.title||x.description||''}</td></tr>`).join('');
-  const audits=(f.audit_history||[]).map(a=>`<tr><td>${a.action}</td><td class="muted" style="font-size:12px">${a.detail||''}</td><td class="muted" style="font-size:12px">${(a.created_at||'').slice(0,19)}</td></tr>`).join('');
-  document.getElementById('detailBody').innerHTML=`
-    <div class="grid2">
-      <div>
-        <div><b>Type:</b> ${f.flag_type} <span class="pill ${sevClass(f.severity)}">${f.severity}</span> <span class="pill ${statusClass(f.status)}">${f.status}</span></div>
-        <div class="muted" style="margin-top:6px"><b>Title:</b> ${f.title||''}</div>
-        <div class="muted"><b>Description:</b> ${f.description||''}</div>
-        <div style="margin-top:6px"><b>Field:</b> ${f.field||''} — Expected: ${f.expected_value||''} — Actual: ${f.actual_value||''}</div>
-        <div style="margin-top:6px"><b>Evidence:</b> <pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${JSON.stringify(f.evidence||{},null,2)}</pre></div>
-        <div style="margin-top:8px"><b>Submission #${f.submission_id}</b> status <span class="pill ${statusClass(f.submission_status)}">${f.submission_status||''}</span></div>
-        <div class="muted">PU ${f.pu_code||pu.code||''} — ${f.state||pu.state||''}/${f.lga||pu.lga||''}</div>
-        <div style="margin-top:8px">${sub.image_path?`<a href="/${sub.image_path}" target="_blank">View EC8A image</a>`:'No image'}</div>
-      </div>
-      <div>
-        <div><b>Manual</b><pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${JSON.stringify(sub.manual_data||{},null,2)}</pre></div>
-        <div><b>AI</b><pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${JSON.stringify(sub.ai_data||{},null,2).slice(0,3000)}</pre></div>
-        <div style="margin-top:8px"><b>Verification report</b><table><thead><tr><th>Check</th><th>Status</th><th>Expected</th><th>Actual</th></tr></thead><tbody>${(sub.verification_report||[]).map(c=>`<tr><td>${c.check||c.name||''}</td><td>${c.status||''}</td><td>${c.expected||''}</td><td>${c.actual||''}</td></tr>`).join('')||'<tr><td colspan=4 class="muted">No checks</td></tr>'}</tbody></table></div>
-      </div>
+  const sub=f.submission||{}, pu=sub.pu||{}, off=sub.official||{};
+  const closed=['resolved','dismissed'].includes(f.status);
+  const other=(f.other_flags||[]);
+  const body=`
+    <div class="drawer-section">
+      ${f.title?`<p style="font-size:18px;line-height:24px;font-weight:600">${esc(f.title)}</p>`:''}
+      ${f.description?`<p class="muted" style="margin-top:6px">${esc(f.description)}</p>`:''}
+      ${(f.field||f.expected_value||f.actual_value)?`<dl class="kv" style="margin-top:20px">
+        ${f.field?`<dt>Field</dt><dd>${esc(human(f.field))}</dd>`:''}
+        <dt>Expected</dt><dd class="num">${esc(f.expected_value??'—')}</dd>
+        <dt>Actual</dt><dd class="num">${esc(f.actual_value??'—')}</dd></dl>`:''}
+      ${rawBlock('Evidence', f.evidence)}
     </div>
-    <div style="margin-top:10px"><b>Other flags for this submission</b><table><thead><tr><th>Type</th><th>Severity</th><th>Status</th><th>Title</th></tr></thead><tbody>${other||'<tr><td colspan=4 class="muted">None</td></tr>'}</tbody></table></div>
-    <div style="margin-top:8px"><b>PU:</b> ${pu.code||''} ${pu.name||''} — ${pu.state||''}/${pu.lga||''}/${pu.ward||''} <span class="muted">lat ${pu.lat||''} lng ${pu.lng||''}</span></div>
-    <div><b>Official:</b> ${off.full_name||''} (${off.email||''}) — verified: ${off.is_verified}</div>
-  `;
-  document.getElementById('auditHistory').innerHTML = audits? `<table><thead><tr><th>Action</th><th>Detail</th><th>When</th></tr></thead><tbody>${audits||'<tr><td colspan=3 class="muted">No history</td></tr>'}</tbody></table>` : '<span class="muted">No history</span>';
-  document.getElementById('investigationBox').style.display='';
-  document.getElementById('approvalBox').style.display='none';
-  card.scrollIntoView({behavior:'smooth'});
+    <div class="drawer-section"><h3>Result #${f.submission_id} ${pill(f.submission_status)}</h3>
+      <dl class="kv">
+        <dt>Polling unit</dt><dd><span class="mono">${esc(f.pu_code||pu.code||'')}</span> ${esc(pu.name||'')}</dd>
+        <dt>Location</dt><dd>${esc([pu.ward, f.lga||pu.lga, f.state||pu.state].filter(Boolean).join(', '))}</dd>
+        <dt>Official</dt><dd>${esc(off.full_name||'—')} <span class="muted">${esc(off.email||'')}</span> ${off.is_verified?pill('verified'):''}</dd>
+      </dl>
+      <div style="margin-top:16px">${fullPageLink(f.submission_id||sub.id)}</div>
+    </div>
+    <div class="drawer-section"><h3>Checks</h3>${checksTable(sub.verification_report||[])}</div>
+    ${other.length?`<div class="drawer-section"><h3>Other flags on this result</h3><table class="data"><tbody>${other.map(x=>`<tr><td>${sentence(x.flag_type)}</td><td>${pill(x.severity, sevClass(x.severity))}</td><td>${pill(x.status)}</td></tr>`).join('')}</tbody></table></div>`:''}
+    <div class="drawer-section"><h3>EC8A sheet</h3>${imageBlock(sub.image_path)}${rawBlock('Official figures', sub.manual_data)}${rawBlock('AI reading', sub.ai_data)}</div>
+    <div class="drawer-section"><h3>History</h3><div id="auditHistory">${historyTable(f.audit_history||[])}</div></div>`;
+  const actions = closed ? '' : `
+    <input id="invReason" placeholder="Reason (required to dismiss)"/>
+    ${f.status==='open'?`<button class="btn sm secondary" onclick="flagAction('review')">Mark under review</button>`:''}
+    <button class="btn sm success" onclick="flagAction('resolve')">Resolve</button>
+    <button class="btn sm danger" onclick="flagAction('dismiss')">Dismiss</button>`;
+  openDrawer(sentence(f.flag_type), `Flag #${f.id} · ${pill(f.severity, sevClass(f.severity))} ${pill(f.status)}`, body, actions);
 }
 
 async function openResult(id){
-  showGlobal('Loading result #'+id,'');
   try{
     const r=await fetch('/api/admin/results/'+id,{headers:authHeaders()});
     const j=await r.json();
-    if(!r.ok) throw new Error(j.detail||JSON.stringify(j));
+    if(!r.ok) throw new Error(j.detail||'Could not open this result');
     selectedResult=j; selectedFlag=null;
     renderResultDetail(j);
-    showGlobal('Result #'+id+' loaded','ok');
-  }catch(e){ showGlobal(e.message,'err'); }
+  }catch(e){ toast(e.message,'err'); }
 }
 function renderResultDetail(data){
-  const card=document.getElementById('detailCard');
-  card.style.display='';
-  const s=data.submission;
-  document.getElementById('detailTitle').textContent=`Result #${s.id} — ${s.status} — PU ${s.polling_unit?.code||s.pu_code||''}`;
-  document.getElementById('detailOpenPage').href=`/results/${s.id}`;
-  const compRows=(data.submission.comparison||[]).map(r=>`<tr><td>${r.party}</td><td>${r.manual??''}</td><td>${r.ai??''}</td><td>${r.party_confidence?.toFixed?.(2)||''}/${r.vote_confidence?.toFixed?.(2)||''}</td><td><span class="pill ${r.status==='match'?'ok':r.status==='mismatch'?'err':'warn'}">${r.status}</span></td></tr>`).join('');
-  const flags=(data.flags||[]).map(f=>`<tr style="cursor:pointer" onclick="openFlag(${f.id})"><td>#${f.id}</td><td>${f.flag_type}</td><td><span class="pill ${sevClass(f.severity)}">${f.severity}</span></td><td><span class="pill ${statusClass(f.status)}">${f.status}</span></td><td>${f.title||f.description||''}</td></tr>`).join('');
-  const checks=(s.verification_report||[]).map(c=>`<tr><td>${c.check||c.name||''}</td><td><span class="pill ${c.status==='pass'?'ok':c.status==='fail'?'err':'warn'}">${c.status}</span></td><td>${c.expected??''}</td><td>${c.actual??''}</td><td class="muted" style="font-size:12px">${c.message||''}</td></tr>`).join('');
-  const reviews=(data.reviews||[]).map(r=>`<tr><td>${r.decision||r.action}</td><td class="muted" style="font-size:12px">${r.comment||r.reason||''}</td><td>${r.previous_status||''} → ${r.new_status||''}</td><td class="muted" style="font-size:12px">${(r.created_at||'').slice(0,19)}</td></tr>`).join('');
-  const pubs=(data.publications||[]).map(p=>`<tr><td>${p.publication_status||p.action}</td><td class="muted" style="font-size:12px">${p.publication_note||p.detail||''}</td><td class="muted" style="font-size:12px">${(p.published_at||p.created_at||'').slice(0,19)}</td></tr>`).join('');
-  const audits=(data.audit||[]).map(a=>`<tr><td>${a.action}</td><td class="muted" style="font-size:12px">${a.detail||''}</td><td class="muted" style="font-size:12px">${(a.created_at||'').slice(0,19)}</td></tr>`).join('');
-  document.getElementById('detailBody').innerHTML=`
-    <div class="muted">#${s.id} — ${s.status} — created ${(s.created_at||'').slice(0,19)} — updated ${(s.updated_at||'').slice(0,19)}</div>
-    <div style="margin-top:8px">${s.image_path?`<a href="/${s.image_path}" target="_blank">View EC8A image</a>`:'No image'} — <span class="muted">lat ${s.lat||''} lng ${s.lng||''} ±${s.accuracy||''}</span></div>
-    <div class="grid2" style="margin-top:10px">
-      <div>
-        <b>Polling unit</b>
-        <div class="muted">${s.polling_unit?.code||''} — ${s.polling_unit?.name||''}<br>${s.polling_unit?.state||''}/${s.polling_unit?.lga||''}/${s.polling_unit?.ward||''}<br>lat ${s.polling_unit?.lat||''} lng ${s.polling_unit?.lng||''} — registered ${s.polling_unit?.registered_voters||''}</div>
-        <div style="margin-top:8px"><b>Official</b><div class="muted">${s.official?.full_name||''} (${s.official?.email||''}) — ${s.official?.role||''} — verified ${s.official?.is_verified}</div></div>
-        <div style="margin-top:8px"><b>Election</b><div class="muted">${s.election?.name||''} — ${s.election?.date||''}</div></div>
-        <div style="margin-top:8px"><b>Manual data</b><pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${JSON.stringify(s.manual_data||{},null,2)}</pre></div>
-      </div>
-      <div>
-        <b>AI data</b><pre style="white-space:pre-wrap;background:#0b1220;color:#d1d5db;padding:10px;border-radius:8px">${JSON.stringify(s.ai_data||{},null,2).slice(0,4000)}</pre>
-        <div style="margin-top:8px"><b>Approval:</b> ${s.approved_by||''} at ${(s.approved_at||'').slice(0,19)} <span class="muted">${s.approval_note||''}</span></div>
-        <div><b>Publication:</b> ${s.published_by||''} at ${(s.published_at||'').slice(0,19)} <span class="muted">${s.publication_note||''}</span></div>
-      </div>
-    </div>
-    <div style="margin-top:12px"><b>Manual vs AI comparison</b><table><thead><tr><th>Party</th><th>Manual</th><th>AI</th><th>Confidence</th><th>Status</th></tr></thead><tbody>${compRows||'<tr><td colspan=5 class="muted">No comparison</td></tr>'}</tbody></table></div>
-    <div style="margin-top:12px"><b>Verification checks</b><table><thead><tr><th>Check</th><th>Status</th><th>Expected</th><th>Actual</th><th>Message</th></tr></thead><tbody>${checks||'<tr><td colspan=5 class="muted">No checks</td></tr>'}</tbody></table></div>
-    <div style="margin-top:12px"><b>Flags (${(data.flags||[]).length})</b><table><thead><tr><th>ID</th><th>Type</th><th>Severity</th><th>Status</th><th>Title</th></tr></thead><tbody>${flags||'<tr><td colspan=5 class="muted">No flags</td></tr>'}</tbody></table></div>
-    <div style="margin-top:12px" class="grid2">
-      <div><b>Reviews</b><table><thead><tr><th>Decision</th><th>Comment</th><th>Transition</th><th>When</th></tr></thead><tbody>${reviews||'<tr><td colspan=4 class="muted">None</td></tr>'}</tbody></table></div>
-      <div><b>Publications</b><table><thead><tr><th>Status</th><th>Note</th><th>When</th></tr></thead><tbody>${pubs||'<tr><td colspan=3 class="muted">None</td></tr>'}</tbody></table></div>
-    </div>
-  `;
-  document.getElementById('auditHistory').innerHTML = `<table><thead><tr><th>Action</th><th>Detail</th><th>When</th></tr></thead><tbody>${audits||'<tr><td colspan=3 class="muted">No audit</td></tr>'}</tbody></table>`;
-  document.getElementById('investigationBox').style.display='none';
-  document.getElementById('approvalBox').style.display='';
-  card.scrollIntoView({behavior:'smooth'});
+  const s=data.submission, pu=s.polling_unit||{};
+  const body=`
+    <div class="drawer-section">${resultSummary(s)}<div style="margin-top:16px">${fullPageLink(s.id)}</div></div>
+    <div class="drawer-section"><h3>Official vs AI reading</h3>${compareTable(s.comparison||[])}</div>
+    <div class="drawer-section"><h3>Checks</h3>${checksTable(s.verification_report||[])}</div>
+    <div class="drawer-section"><h3>Flags</h3>${flagsTable(data.flags||[])}</div>
+    <div class="drawer-section"><h3>EC8A sheet</h3>${imageBlock(s.image_path)}${rawBlock('Official figures', s.manual_data)}${rawBlock('AI reading', s.ai_data)}</div>
+    <div class="drawer-section"><h3>History</h3><div id="auditHistory">${historyTable(mergedHistory(data))}</div></div>`;
+  openDrawer(`${esc(pu.name||'Result')} <span class="muted" style="font-weight:400">#${s.id}</span>`, `${pill(s.status)} <span style="margin-left:6px">Submitted ${fmtDate(s.created_at)}</span>`, body, resultActions(s.status));
 }
 
 async function flagAction(kind){
-  if(!selectedFlag) { document.getElementById('invMsg').innerHTML='<span class="err">No flag selected</span>'; return; }
-  const reason=document.getElementById('invReason').value;
-  if(kind==='dismiss' && !reason){ document.getElementById('invMsg').innerHTML='<span class="err">Dismissal requires a reason</span>'; return; }
-  document.getElementById('invMsg').innerHTML='<span class="muted">Loading…</span>';
-  const url = kind==='review' ? `/api/admin/flags/${selectedFlag.id}/review` : kind==='resolve' ? `/api/admin/flags/${selectedFlag.id}/resolve` : `/api/admin/flags/${selectedFlag.id}/dismiss`;
+  if(!selectedFlag) return;
+  const reason=$('invReason')?.value||'';
+  if(kind==='dismiss' && !reason){ $('invReason').focus(); toast('Add a reason to dismiss this flag','err'); return; }
+  const url = `/api/admin/flags/${selectedFlag.id}/${kind==='review'?'review':kind==='resolve'?'resolve':'dismiss'}`;
   const fd=new FormData(); if(reason) fd.append('reason', reason);
   try{
     const r=await fetch(url,{method:'POST',headers:authHeaders(),body:fd});
     const j=await r.json();
-    if(!r.ok) throw new Error(j.detail||JSON.stringify(j));
-    document.getElementById('invMsg').innerHTML='<span class="ok">Success: '+j.status+'</span>';
-    selectedFlag=j;
-    renderFlagDetail({ ...selectedFlag, submission: selectedFlag.submission||{}, other_flags: [], audit_history: [] });
-    // reload lists and stats
-    loadFlags(); loadFlagStats();
-    // try reload full detail
-    openFlag(j.id);
-  }catch(e){ document.getElementById('invMsg').innerHTML='<span class="err">Error: '+e.message+'</span>'; }
+    if(!r.ok) throw new Error(j.detail||'Could not update this flag');
+    toast({review:'Marked under review',resolve:'Flag resolved',dismiss:'Flag dismissed'}[kind]);
+    loadFlags(); loadFlagStats(); loadResultStats();
+    openFlag(j.id||selectedFlag.id);
+  }catch(e){ toast(e.message,'err'); }
 }
 
 async function resultAction(kind){
-  if(!selectedResult) { document.getElementById('approvalMsg').innerHTML='<span class="err">No result selected — open a result first</span>'; return; }
-  const note=document.getElementById('approvalNote').value;
+  if(!selectedResult) return;
   const sid=selectedResult.submission.id;
-  let url, needNote=false;
-  if(kind==='review') url=`/api/admin/results/${sid}/review`;
-  else if(kind==='approve') url=`/api/admin/results/${sid}/approve`;
-  else if(kind==='reject') url=`/api/admin/results/${sid}/reject`;
-  else if(kind==='publish') url=`/api/admin/results/${sid}/publish`;
-  else if(kind==='unpublish') url=`/api/admin/results/${sid}/unpublish`;
-  document.getElementById('approvalMsg').innerHTML='<span class="muted">Loading…</span>';
-  const fd=new FormData();
-  if(kind==='review'){ fd.append('decision','reviewed'); if(note) fd.append('comment',note); }
-  else { if(note) fd.append('note',note); if(kind==='review') fd.append('comment',note); }
-  if(kind==='review' && note) fd.set('comment',note);
   try{
-    const r=await fetch(url,{method:'POST',headers:authHeaders(),body:fd});
-    const j=await r.json();
-    if(!r.ok) throw new Error(j.detail||JSON.stringify(j));
-    document.getElementById('approvalMsg').innerHTML='<span class="ok">Success: '+j.status+'</span>';
-    loadResults(); loadResultStats();
+    await postResultAction(sid, kind, $('approvalNote')?.value||'');
+    toast(RESULT_TOASTS[kind]);
+    loadResults(); loadResultStats(); loadPending();
     openResult(sid);
-  }catch(e){ document.getElementById('approvalMsg').innerHTML='<span class="err">Error: '+e.message+'</span>'; }
+  }catch(e){ toast(e.message,'err'); }
 }
 
-// Auto-enable if already logged in
+/* ---------- start ---------- */
 (async()=>{
-  const t=localStorage.getItem('token');
-  if(t){
-    const me=await fetchMe();
-    if(me && (me.role==='admin'||me.role==='senior')){
-      enableAdmin();
-      loadAll();
-    }
-  }
+  const me = localStorage.getItem('token') ? await fetchMe() : null;
+  if(me && ['admin','senior'].includes(me.role)){ enableAdmin(); loadAll(); }
+  else $('authView').hidden=false;
 })();
 </script>
 {% endblock %}

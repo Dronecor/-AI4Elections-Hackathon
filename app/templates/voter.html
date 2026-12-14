@@ -1,186 +1,209 @@
 {% extends "base.html" %}
-{% block title %}Voter — Result Trail{% endblock %}
+{% block title %}Find your polling unit — Result Trail{% endblock %}
 {% block content %}
-<div class="card">
-  <h2 style="margin:0">Find your polling unit</h2>
-  <div class="muted">Search by state, LGA, ward or code. Then view on map and get directions. Published results appear only after admin approval and publication.</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;margin-top:10px">
-    <select id="state"><option value="">State</option></select>
-    <select id="lga"><option value="">LGA</option></select>
-    <input id="q" class="input" placeholder="Ward, name or code"/>
-    <select id="ward"><option value="">Ward (optional)</option></select>
-    <button class="btn" onclick="search()">Search</button>
+<section class="page-head rise">
+  <h1 class="title">Find your polling unit.</h1>
+  <p class="lede">See where to vote and the results published for your unit.</p>
+</section>
+
+<form class="tray search-tray rise rise-2" onsubmit="search();return false" role="search">
+  <select id="state" aria-label="State"><option value="">State</option></select>
+  <select id="lga" aria-label="LGA" disabled><option value="">LGA</option></select>
+  <select id="ward" aria-label="Ward" disabled><option value="">Any ward</option></select>
+  <input id="q" placeholder="Name or code" aria-label="Polling unit name or code" autocomplete="off"/>
+  <button class="btn" type="submit"><svg class="i"><use href="#i-search"/></svg>Search</button>
+</form>
+
+<div class="split rise rise-3">
+  <div>
+    <div id="resultsMeta" class="small muted" style="min-height:20px;margin-bottom:8px"></div>
+    <div id="results"></div>
   </div>
+  <div class="map-sticky"><div id="map" class="map"></div></div>
 </div>
-<div class="grid2">
-  <div class="card">
-    <h3 style="margin:0">Results</h3>
-    <div id="results" class="muted">No search yet.</div>
-  </div>
-  <div class="card">
-    <div id="map"></div>
-    <div class="muted" style="margin-top:6px">Tap a marker for details and directions.</div>
-  </div>
-</div>
-<div id="puDetail" class="card" style="display:none"></div>
-<div id="resultDetail" class="card" style="display:none"></div>
-<div class="grid2">
-  <div class="card">
-    <h3 style="margin:0">Announcements</h3>
-    <div id="ann"></div>
-  </div>
-  <div class="card">
-    <h3 style="margin:0">Published results</h3>
+
+<div class="cols section">
+  <div>
+    <div class="section-head"><h2>Published results</h2><span class="aside" id="pubCount"></span></div>
     <div id="pub"></div>
   </div>
+  <div>
+    <div class="section-head"><h2>Announcements</h2></div>
+    <div id="ann"></div>
+  </div>
 </div>
-<div class="card">
-  <h3 style="margin:0">FAQs</h3>
-  <div id="faqs"></div>
+
+<div class="section">
+  <div class="section-head"><h2>Questions</h2></div>
+  <div id="faqs" class="faq"></div>
 </div>
 {% endblock %}
+
 {% block scripts %}
 <script>
 let map, markers=[];
 let selectedPU=null;
-function initMap(){
-  map=L.map('map').setView([9.08,7.48],6);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18, attribution:'© OpenStreetMap'}).addTo(map);
-}
+const $=id=>document.getElementById(id);
+
+function initMap(){ map=makeMap('map'); }
 initMap();
+
+$('results').innerHTML=emptyState('pin','Start with your state','Or search by polling unit name or code.');
+
 async function loadStates(){
-  const r=await fetch('/api/polling-units/meta/states');
-  const states=await r.json();
-  const s=document.getElementById('state');
-  states.forEach(st=>{ const o=document.createElement('option'); o.value=st; o.textContent=st; s.appendChild(o); });
-  const [a,f,p]=await Promise.all([fetch('/api/public/announcements').then(r=>r.json()), fetch('/api/public/faqs').then(r=>r.json()), fetch('/api/public/results').then(r=>r.json())]);
-  document.getElementById('ann').innerHTML=a.map(x=>`<div style="border-bottom:1px solid #e5e7eb;padding:8px 0"><b>${x.title}</b><div class="muted">${x.body}</div></div>`).join('')||'<span class="muted">None</span>';
-  document.getElementById('faqs').innerHTML=f.map(x=>`<div style="border-bottom:1px solid #e5e7eb;padding:8px 0"><b>${x.question}</b><div>${x.answer}</div></div>`).join('')||'<span class="muted">None</span>';
-  document.getElementById('pub').innerHTML=p.slice(0,10).map(x=>`<div style="border-bottom:1px solid #e5e7eb;padding:8px 0"><b>${x.pu_code}</b> ${x.pu_name||''} <span class="muted">${x.state}/${x.lga}</span> <span class="pill ok">published</span><div class="muted" style="font-size:12px">${x.published_at||x.created_at||''}</div><button class="btn" style="margin-top:6px;padding:4px 10px;font-size:12px" onclick="viewPublishedResult(${x.id})">View Published Result</button></div>`).join('')||'<span class="muted">No published results yet</span>';
+  const states=await fetch('/api/polling-units/meta/states').then(r=>r.json());
+  states.forEach(st=>$('state').add(new Option(st, st)));
+  const [a,f,p]=await Promise.all([
+    fetch('/api/public/announcements').then(r=>r.json()).catch(()=>[]),
+    fetch('/api/public/faqs').then(r=>r.json()).catch(()=>[]),
+    fetch('/api/public/results').then(r=>r.json()).catch(()=>[])
+  ]);
+  $('ann').innerHTML = a.length
+    ? `<div class="list">${a.map(x=>`<div class="item" style="align-items:flex-start"><div class="item-main"><div style="font-weight:500">${esc(x.title)}</div><p class="muted small" style="margin-top:2px">${esc(x.body)}</p></div></div>`).join('')}</div>`
+    : emptyState('megaphone','No announcements','', {compact:true});
+  $('faqs').innerHTML = f.map(x=>`<details><summary>${esc(x.question)}${icon('plus')}</summary><p>${esc(x.answer)}</p></details>`).join('')
+    || emptyState('doc','No questions yet','', {compact:true});
+  $('pubCount').textContent = p.length ? `${p.length} published` : '';
+  $('pub').innerHTML = p.length
+    ? `<div class="list">${p.slice(0,10).map(x=>`
+        <div class="item click" onclick="viewPublishedResult(${x.id})" tabindex="0" onkeydown="if(event.key==='Enter')viewPublishedResult(${x.id})">
+          <div class="item-main">
+            <div class="item-title">${esc(x.pu_name||x.pu_code)}</div>
+            <div class="item-sub"><span class="mono">${esc(x.pu_code)}</span> · ${esc(x.lga)}, ${esc(x.state)} · ${fmtDate(x.published_at||x.created_at)}</div>
+          </div>${icon('chev','chev')}
+        </div>`).join('')}</div>`
+    : emptyState('ballot','No results published yet','Results appear here after review and approval.', {tone:'green', compact:true});
 }
 loadStates();
-document.getElementById('state').addEventListener('change', async e=>{
-  const l=document.getElementById('lga'); l.innerHTML='<option value="">LGA</option>';
+
+$('state').addEventListener('change', async e=>{
+  const l=$('lga'), w=$('ward');
+  l.innerHTML='<option value="">LGA</option>'; w.innerHTML='<option value="">Any ward</option>';
+  l.disabled=true; w.disabled=true;
   if(!e.target.value) return;
-  const r=await fetch('/api/polling-units/meta/lgas?state='+encodeURIComponent(e.target.value));
-  const lgas=await r.json();
-  lgas.forEach(x=>{ const o=document.createElement('option'); o.value=x; o.textContent=x; l.appendChild(o); });
+  const lgas=await fetch('/api/polling-units/meta/lgas?state='+encodeURIComponent(e.target.value)).then(r=>r.json());
+  lgas.forEach(x=>l.add(new Option(x,x))); l.disabled=false;
 });
+$('lga').addEventListener('change', async e=>{
+  const w=$('ward'); w.innerHTML='<option value="">Any ward</option>'; w.disabled=true;
+  if(!e.target.value) return;
+  const url=new URL('/api/polling-units', location.origin);
+  url.searchParams.set('state',$('state').value); url.searchParams.set('lga',e.target.value); url.searchParams.set('limit','1000');
+  const units=await fetch(url).then(r=>r.json()).catch(()=>[]);
+  [...new Set(units.map(u=>u.ward).filter(Boolean))].sort().forEach(x=>w.add(new Option(x,x)));
+  w.disabled=false;
+  search();
+});
+$('ward').addEventListener('change', ()=>search());
+
 async function search(){
-  const state=document.getElementById('state').value;
-  const lga=document.getElementById('lga').value;
-  const ward=document.getElementById('ward').value;
-  const q=document.getElementById('q').value;
+  const state=$('state').value, lga=$('lga').value, ward=$('ward').value, q=$('q').value.trim();
+  const el=$('results');
+  if(!state && !lga && !ward && !q){ $('q').focus(); toast('Choose a state or type a name or code','info'); return; }
   const url=new URL('/api/polling-units', location.origin);
   if(state) url.searchParams.set('state', state);
   if(lga) url.searchParams.set('lga', lga);
   if(ward) url.searchParams.set('ward', ward);
   if(q) url.searchParams.set('q', q);
-  const r=await fetch(url);
-  const data=await r.json();
-  const el=document.getElementById('results');
-  if(!data.length){ el.innerHTML='<span class="muted">No results</span>'; clearMarkers(); return; }
-  el.innerHTML=data.slice(0,100).map(p=>`<div style="border-bottom:1px solid #e5e7eb;padding:8px 0;cursor:pointer" onclick="openPUDetail('${p.code}')"><b>${p.code}</b> — ${p.name} <span class="muted">${p.state}/${p.lga}/${p.ward}</span><br><button class="btn" style="margin-top:4px;padding:4px 8px;font-size:12px" onclick="event.stopPropagation();openPUDetail('${p.code}')">View details</button> <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" class="muted">Directions</a></div>`).join('');
-  plotMarkers(data.slice(0,100));
+  $('resultsMeta').innerHTML='<span class="spin"></span>';
+  let data=[];
+  try{ data=await fetch(url).then(r=>r.json()); }catch(e){ $('resultsMeta').textContent=''; toast('Could not reach the server','err'); return; }
+  if(!data.length){
+    $('resultsMeta').textContent='';
+    el.innerHTML=emptyState('search-x','No polling units found', q ? `Nothing matches “${q}”. Check the spelling or try another ward.` : 'Try another LGA or ward.');
+    clearMarkers(); return;
+  }
+  const shown=data.slice(0,100);
+  $('resultsMeta').textContent = `${data.length===100?'100+':data.length} polling unit${data.length===1?'':'s'}`;
+  el.innerHTML=`<div class="list">${shown.map(p=>`
+    <div class="item click" onclick="openPUDetail('${esc(p.code)}')" tabindex="0" onkeydown="if(event.key==='Enter')openPUDetail('${esc(p.code)}')">
+      <div class="item-main">
+        <div class="item-title">${esc(p.name)}</div>
+        <div class="item-sub"><span class="mono">${esc(p.code)}</span> · ${esc(p.ward)} · ${esc(p.lga)}</div>
+      </div>
+      ${p.lat&&p.lng?`<a class="icon-btn" href="${directionsUrl(p.lat,p.lng)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="Directions to ${esc(p.name)}" title="Directions">${icon('nav')}</a>`:''}
+    </div>`).join('')}</div>`;
+  plotMarkers(shown);
 }
 function clearMarkers(){ markers.forEach(m=>map.removeLayer(m)); markers=[]; }
 function plotMarkers(data){
   clearMarkers();
   data.forEach(p=>{
     if(!p.lat||!p.lng) return;
-    const m=L.marker([p.lat,p.lng]).addTo(map);
-    m.bindPopup(`<b>${p.code}</b><br>${p.name}<br>${p.state}/${p.lga}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank">Directions</a><br><button onclick="openPUDetail('${p.code}')">View details</button>`);
+    const m=dot(p.lat,p.lng).addTo(map);
+    m.bindPopup(`<div class="pop-title">${esc(p.name)}</div><div class="pop-sub">${esc(p.code)} · ${esc(p.lga)}</div>
+      <div class="pop-actions"><button class="btn sm" onclick="openPUDetail('${esc(p.code)}')">Details</button><a class="btn sm secondary" href="${directionsUrl(p.lat,p.lng)}" target="_blank" rel="noopener">Directions</a></div>`);
     markers.push(m);
   });
-  if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
+  if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2), {maxZoom:12});
 }
+
+/* ---- polling unit panel ---- */
 async function openPUDetail(code){
   const r=await fetch('/api/polling-units/'+encodeURIComponent(code));
-  if(!r.ok) return;
+  if(!r.ok){ toast('Polling unit not found','err'); return; }
   const p=await r.json();
   selectedPU=p;
-  if(p.lat&&p.lng){ map.setView([p.lat,p.lng],15); L.popup().setLatLng([p.lat,p.lng]).setContent(`<b>${p.code}</b><br>${p.name}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank">Directions</a>`).openOn(map); }
-  // Check published result
-  const pubRes=await fetch('/api/public/results?pu_code='+encodeURIComponent(code));
-  const pubData=await pubRes.json();
-  const hasPub=pubData && pubData.length>0;
-  const el=document.getElementById('puDetail');
-  el.style.display='';
-  let pubAction='';
-  if(hasPub){
-    const rec=pubData[0];
-    pubAction=`<button class="btn" style="background:#0f766e" onclick="viewPublishedResult(${rec.id})">View Published Result</button> <span class="pill ok">Published ${rec.published_at?.slice(0,16)||''}</span>`;
+  if(p.lat&&p.lng) map.setView([p.lat,p.lng],13);
+  const pubData=await fetch('/api/public/results?pu_code='+encodeURIComponent(code)).then(r=>r.json()).catch(()=>[]);
+  let resultHtml;
+  if(pubData && pubData.length){
+    const d=await fetch('/api/public/results/'+pubData[0].id).then(r=>r.ok?r.json():null).catch(()=>null);
+    resultHtml = d ? resultBody(d, p) : '';
   } else {
-    pubAction=`<span class="muted">No result has been published for this polling unit yet.</span>`;
+    resultHtml = emptyState('ballot','No result published yet','It will appear here once it has been reviewed and approved.', {compact:true});
   }
-  el.innerHTML=`
-    <h3 style="margin:0">${p.name} — ${p.code}</h3>
-    <div class="muted">${p.state} / ${p.lga} / ${p.ward} • Registered voters: ${p.registered_voters||'—'}</div>
-    <div class="muted" style="font-size:12px">Lat ${p.lat||''} Lng ${p.lng||''} • <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank">Get directions</a></div>
-    <div style="margin-top:10px">${pubAction}</div>
-  `;
-  el.scrollIntoView({behavior:'smooth'});
-  // hide previous result detail
-  document.getElementById('resultDetail').style.display='none';
+  openDrawer(esc(p.name), `<span class="mono">${esc(p.code)}</span> · ${esc(p.ward)}, ${esc(p.lga)}, ${esc(p.state)}`, `
+    <div class="drawer-section">
+      <dl class="kv">
+        <dt>Registered voters</dt><dd class="num">${p.registered_voters?Number(p.registered_voters).toLocaleString():'—'}</dd>
+        <dt>Ward</dt><dd>${esc(p.ward)}</dd>
+        <dt>LGA</dt><dd>${esc(p.lga)}</dd>
+        <dt>State</dt><dd>${esc(p.state)}</dd>
+      </dl>
+      ${p.lat&&p.lng?`<a class="btn secondary sm" style="margin-top:20px" href="${directionsUrl(p.lat,p.lng)}" target="_blank" rel="noopener">${icon('nav')}Get directions</a>`:''}
+    </div>
+    <div class="drawer-section"><h3>Result</h3>${resultHtml}</div>`);
+}
+
+/* ---- published result panel ---- */
+function partyList(d){
+  const parties=d.parties || d.manual_data?.parties || {};
+  let rows=[];
+  if(Array.isArray(parties)) rows=parties.map(p=>[p.party||p.name||'', Number(p.votes??p.value??0)]);
+  else rows=Object.entries(parties).map(([k,v])=>[k, Number(v)||0]);
+  return rows.sort((a,b)=>b[1]-a[1]);
+}
+function resultBody(d, pu){
+  pu = pu || d.polling_unit || {};
+  const rows=partyList(d);
+  const total=rows.reduce((s,r)=>s+r[1],0)||1;
+  const m=d.manual_data||{};
+  const acc=d.accounting||{};
+  const valid=acc.total_valid ?? m.valid, rejected=acc.rejected ?? m.rejected;
+  const cast=(valid!=null && rejected!=null) ? Number(valid)+Number(rejected) : null;
+  const bars = rows.length ? `<div class="bars">${rows.map((r,i)=>`
+      <div class="bar-row ${i===0?'lead':''}"><b>${esc(r[0])}</b>
+        <div class="bar-track"><div class="bar-fill" style="width:${(r[1]/total*100).toFixed(1)}%;animation-delay:${i*60}ms"></div></div>
+        <span class="r">${r[1].toLocaleString()}</span></div>`).join('')}</div>`
+    : '<p class="muted">No party figures were recorded.</p>';
+  return `
+    <div class="row" style="margin-bottom:20px">${pill('published')}<span class="small muted">${fmtDate(d.published_at||d.created_at)}${d.election_name?' · '+esc(d.election_name):''}</span></div>
+    ${bars}
+    <dl class="kv" style="margin-top:28px">
+      <dt>Valid votes</dt><dd class="num">${valid!=null?Number(valid).toLocaleString():'—'}</dd>
+      <dt>Rejected votes</dt><dd class="num">${rejected!=null?Number(rejected).toLocaleString():'—'}</dd>
+      <dt>Total cast</dt><dd class="num">${cast!=null?cast.toLocaleString():'—'}</dd>
+      ${pu.registered_voters?`<dt>Registered</dt><dd class="num">${Number(pu.registered_voters).toLocaleString()}</dd>`:''}
+    </dl>
+    ${d.image_path?`<div style="margin-top:28px"><h3>Result sheet (EC8A)</h3><a href="/${esc(d.image_path)}" target="_blank" rel="noopener"><img class="figure-img" src="/${esc(d.image_path)}" alt="EC8A result sheet" onerror="this.closest('div').remove()"/></a></div>`:''}`;
 }
 async function viewPublishedResult(submissionId){
   const r=await fetch('/api/public/results/'+submissionId);
-  if(!r.ok){
-    alert('Result not found or not published');
-    return;
-  }
+  if(!r.ok){ toast('This result is not published','err'); return; }
   const d=await r.json();
-  const el=document.getElementById('resultDetail');
-  el.style.display='';
-  // parties table
-  const parties=d.parties || d.manual_data?.parties || {};
-  let partyRows='';
-  if(typeof parties==='object' && !Array.isArray(parties)){
-    for(const [party, votes] of Object.entries(parties)){
-      partyRows+=`<tr><td><b>${party}</b></td><td style="text-align:right">${votes}</td></tr>`;
-    }
-  } else if(Array.isArray(parties)){
-    partyRows=parties.map(p=>`<tr><td><b>${p.party||p.name||''}</b></td><td style="text-align:right">${p.votes||p.value||''}</td></tr>`).join('');
-  }
-  if(!partyRows) partyRows='<tr><td colspan=2 class="muted">No party data</td></tr>';
-  // accounting
-  const acc=d.accounting || {};
-  let accRows='';
-  for(const [k,v] of Object.entries(acc)){
-    if(v!=null && v!=='') accRows+=`<tr><td>${k}</td><td style="text-align:right">${v}</td></tr>`;
-  }
-  if(!accRows) accRows='<tr><td colspan=2 class="muted">No accounting figures available</td></tr>';
-  const pu=d.polling_unit || {};
-  const pubDate=d.published_at || d.created_at || '';
-  el.innerHTML=`
-    <h3 style="margin:0">Published Result — ${d.pu_code||pu.code||''} <span class="pill ok">published</span></h3>
-    <div class="muted" style="font-size:12px">Election: ${d.election_name||d.election_id||'—'} ${d.election_date||''} • Published ${pubDate.slice(0,16)} • ID #${d.id}</div>
-    <div class="grid2" style="margin-top:12px">
-      <div>
-        <b>Election information</b>
-        <div class="muted" style="font-size:13px">
-          Election: ${d.election_name||'—'}<br>
-          Date: ${d.election_date||'—'}<br>
-          State: ${d.state||pu.state||'—'}<br>
-          LGA: ${d.lga||pu.lga||'—'}<br>
-          Ward: ${d.ward||pu.ward||'—'}<br>
-          Polling unit: ${d.pu_name||pu.name||'—'} (${d.pu_code||pu.code||''})<br>
-          Status: <span class="pill ok">published</span> • Published ${pubDate.slice(0,16)}
-        </div>
-        <div style="margin-top:12px"><b>Party-wise results</b>
-          <table><thead><tr><th>Party</th><th style="text-align:right">Votes</th></tr></thead><tbody>${partyRows}</tbody></table>
-        </div>
-      </div>
-      <div>
-        <b>Result summary (accounting)</b>
-        <table><thead><tr><th>Field</th><th style="text-align:right">Value</th></tr></thead><tbody>${accRows}</tbody></table>
-        <div class="muted" style="font-size:12px;margin-top:6px">Only approved and published figures are shown. AI confidences and private official notes are not displayed.</div>
-        ${d.image_path ? `<div style="margin-top:12px"><b>EC8A preview (if authorised)</b><br><a href="/${d.image_path}" target="_blank"><img src="/${d.image_path}" style="max-width:100%;max-height:280px;border-radius:8px;border:1px solid #e5e7eb"/></a></div>` : ''}
-      </div>
-    </div>
-    <div style="margin-top:12px"><button class="btn" style="background:#334155" onclick="document.getElementById('resultDetail').style.display='none'">Close</button></div>
-  `;
-  el.scrollIntoView({behavior:'smooth'});
+  const pu=d.polling_unit||{};
+  openDrawer(esc(d.pu_name||pu.name||d.pu_code), `<span class="mono">${esc(d.pu_code||pu.code||'')}</span> · ${esc(d.ward||pu.ward||'')}, ${esc(d.lga||pu.lga||'')}, ${esc(d.state||pu.state||'')}`, resultBody(d, pu));
 }
 </script>
 {% endblock %}
