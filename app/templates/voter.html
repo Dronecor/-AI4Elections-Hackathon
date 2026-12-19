@@ -188,7 +188,7 @@ function resultBody(d, pu){
         <span class="r">${r[1].toLocaleString()}</span></div>`).join('')}</div>`
     : '<p class="muted">No party figures were recorded.</p>';
   return `
-    <div class="row" style="margin-bottom:20px">${pill('published')}<span class="small muted">${fmtDate(d.published_at||d.created_at)}${d.election_name?' · '+esc(d.election_name):''}</span></div>
+    <div class="row" style="margin-bottom:20px">${pill('published')}<span class="small muted">${fmtDate(d.published_at||d.created_at)}${d.election_name?` · <span>${esc(d.election_name)}</span>`:''}</span></div>
     ${bars}
     <dl class="kv" style="margin-top:28px">
       <dt>Valid votes</dt><dd class="num">${valid!=null?Number(valid).toLocaleString():'—'}</dd>

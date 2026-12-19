@@ -178,6 +178,36 @@ a:active { color: var(--nds-color-action-primary-pressed); }
 .logout .i { width: 16px; height: 16px; }
 .logout:hover { background: var(--nds-color-status-error); border-color: var(--nds-color-status-error); color: var(--nds-color-text-white); }
 
+/* Language: an outline globe that opens a short menu of native language names */
+html.i18n-pending body { visibility: hidden; }   /* first translation pass runs before anything shows */
+.lang { position: relative; }
+.lang-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px 0 8px; cursor: pointer;
+  border: 0; border-radius: 999px; background: transparent; color: var(--nds-color-text-secondary);
+  transition: background .2s, color .2s;
+}
+.lang-btn .i { width: 20px; height: 20px; }
+.lang-btn:hover, .lang-btn[aria-expanded="true"] { background: var(--nds-color-surface-muted); color: var(--nds-color-text-primary); }
+.lang-code { font-size: .75rem; line-height: 1rem; font-weight: 600; letter-spacing: .04em; }
+.lang-menu {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 70; min-width: 184px; padding: 6px;
+  background: var(--nds-color-surface-canvas); border: 1px solid var(--nds-color-border-divider);
+  border-radius: var(--nds-radius-100); box-shadow: var(--nds-shadow-overlay);
+  transform-origin: top right; animation: menu-in .18s var(--ease-out);
+}
+.lang-menu[hidden] { display: none; }
+.lang-menu [role="menuitemradio"] {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; height: 40px; padding: 0 12px;
+  border: 0; border-radius: var(--nds-radius-050); background: none; cursor: pointer; text-align: left;
+  font: inherit; font-size: .9375rem; color: var(--nds-color-text-primary);
+}
+.lang-menu [role="menuitemradio"]:hover, .lang-menu [role="menuitemradio"]:focus-visible { background: var(--nds-color-surface-muted); }
+.lang-menu [role="menuitemradio"]:focus-visible { outline-offset: -3px; }
+.lang-menu [role="menuitemradio"] .i { width: 16px; height: 16px; color: var(--nds-color-action-primary-default); visibility: hidden; }
+.lang-menu [aria-checked="true"] { font-weight: 600; color: var(--nds-color-action-primary-default); }
+.lang-menu [aria-checked="true"] .i { visibility: visible; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+
 /* ---------- Layout ---------- */
 .wrap { flex: 1 0 auto; width: 100%; max-width: calc(var(--nds-container) + 2 * var(--nds-margin)); margin: 0 auto; padding: 0 var(--nds-margin) var(--nds-section-gap); }
 .page-head { padding: 64px 0 40px; }

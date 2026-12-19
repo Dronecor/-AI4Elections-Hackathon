@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.db import init_db
 from app.routers import auth as auth_router
@@ -34,6 +35,8 @@ except Exception as e:
 
 app = FastAPI(title="Result Trail — Integrated Platform", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+# Compress text responses: the translation dictionary and CSS shrink to about a quarter
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # Ensure static dirs exist before mount (Render starts from empty disk)
 for _d in ("uploads", "outputs"):

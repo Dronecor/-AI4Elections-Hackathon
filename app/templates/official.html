@@ -25,7 +25,7 @@
 
   <div id="verifyNotice" class="notice warn rise" style="margin-bottom:32px" hidden>
     <svg class="i"><use href="#i-alert"/></svg>
-    <div>Your account isn’t verified yet. <button type="button" class="link-btn" style="color:inherit;font-weight:600" onclick="document.getElementById('verifySection').scrollIntoView({behavior:'smooth'})">Apply for verification</button> before submitting.</div>
+    <div><span>Your account isn’t verified yet, so you can’t submit results.</span> <button type="button" class="link-btn" style="color:inherit;font-weight:600" onclick="document.getElementById('verifySection').scrollIntoView({behavior:'smooth'})">Apply for verification</button></div>
   </div>
 
   <form class="fields rise rise-2" onsubmit="submitResult();return false" style="max-width:820px">
@@ -164,7 +164,7 @@ function captureLoc(){
   navigator.geolocation.getCurrentPosition(p=>{
     loc.lat=p.coords.latitude; loc.lng=p.coords.longitude; loc.acc=p.coords.accuracy;
     $('loc').textContent=`${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)} · ±${loc.acc.toFixed(0)} m`;
-  }, e=>{ $('loc').textContent='Location not shared'; toast(e.message,'err'); });
+  }, e=>{ $('loc').textContent='Location not shared'; toast(e.code===1?'Allow location access to share where you are':'Could not get your location','err'); });
 }
 
 async function submitResult(){

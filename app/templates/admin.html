@@ -284,7 +284,7 @@ function plotSubs(subs){
   subs.forEach(s=>{
     if(!s.lat||!s.lng) return;
     const m=dot(s.lat,s.lng, MARKER_COLORS[s.status]||MARKER_COLORS.default).addTo(map);
-    m.bindPopup(`<div class="pop-title">Result #${s.id}</div><div class="pop-sub">${esc(human(s.status))}</div><div class="pop-actions"><button class="btn sm" onclick="openResult(${s.id})">Open</button></div>`);
+    m.bindPopup(`<div class="pop-title">Result #${s.id}</div><div class="pop-sub">${esc(human(s.status))}</div><div class="pop-actions"><button class="btn sm" onclick="openResult(${s.id})">View</button></div>`);
     markers.push(m);
   });
   if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2), {maxZoom:8});
