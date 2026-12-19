@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Track polling unit — Result Trail{% endblock %}
+{% block content %}
+<section class="page-head track-head rise">
+  <a href="/" class="back-link small"><svg class="i"><use href="#i-back"/></svg>Find your polling unit</a>
+  <span class="eyebrow">Tracking polling unit</span>
+  <h1 class="title" id="puName"><span class="spin"></span></h1>
+  <p class="lede" id="puPlace"></p>
+  <div class="row track-actions" id="puActions" hidden>
+    <button class="btn secondary" type="button" id="saveBtn" aria-pressed="false"><svg class="i"><use href="#i-pin"/></svg><span>Save on this phone</span></button>
+    <a class="btn secondary" id="dirBtn" target="_blank" rel="noopener" hidden><svg class="i"><use href="#i-nav"/></svg>Get directions</a>
+    <button class="btn secondary" type="button" id="shareBtn"><svg class="i"><use href="#i-share"/></svg>Share</button>
+  </div>
+</section>
+
+<div id="trackBody" class="split track rise rise-2" hidden>
+  <div>
+    <section class="track-card" aria-labelledby="stateTitle">
+      <div class="track-state">
+        <h2 id="stateTitle"></h2>
+        <p id="stateText" class="muted"></p>
+      </div>
+      <ol class="steps" id="steps"></ol>
+      <p class="small muted track-updated" aria-live="polite"><span id="checkedAt"></span> · <span>Refreshes every minute</span></p>
+    </section>
+
+    <section class="section track-result" aria-labelledby="resultTitle">
+      <div class="section-head"><h2 id="resultTitle">Result</h2></div>
+      <div id="result"></div>
+    </section>
+  </div>
+  <div class="map-sticky">
+    <div id="map" class="map track-map"></div>
+    <dl class="kv track-kv" id="puFacts"></dl>
+  </div>
+</div>
+<div id="missing"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CODE = {{ code|tojson }};
+const $ = id => document.getElementById(id);
+let map, pin, unit = null, timer = null;
+
+const STEP_TEXT = {
+  submitted: ['Result sheet submitted', 'An official uploaded the EC8A result sheet from this polling unit.'],
+  checked:   ['Checked automatically', 'The sheet was read and its figures checked for errors.'],
+  review:    ['Reviewed by an officer', 'An officer compares the figures with the sheet.'],
+  approved:  ['Approved', 'The figures were confirmed.'],
+  published: ['Published', 'Anyone can now see the figures.'],
+};
+const STATE_TEXT = {
+  none:        ['Waiting for a result', 'No result sheet has been sent from this polling unit yet. This page updates when one arrives.'],
+  review:      ['Being reviewed', 'The result sheet is in. The figures appear here once it is approved and published.'],
+  approved:    ['Approved, not yet published', 'The figures appear here as soon as they are published.'],
+  returned:    ['Sent back for correction', 'The result sheet was returned to the official to correct and send again.'],
+  published:   ['Result published', 'These figures were checked and approved before publication.'],
+};
+
+function stepDot(st, n){
+  if(st.state === 'done') return icon('check');
+  if(st.state === 'returned') return icon('x');
+  if(st.state === 'current') return '<span class="step-live" aria-hidden="true"></span>';
+  return `<span aria-hidden="true">${n}</span>`;
+}
+function stepState(st){
+  return {done: 'Done', current: 'In progress', returned: 'Sent back', todo: 'Not yet'}[st.state];
+}
+
+function render(d){
+  const p = d.polling_unit;
+  unit = p;
+  document.title = `${p.name} — Result Trail`;
+  $('puName').textContent = p.name;
+  $('puPlace').innerHTML = `<span class="mono">${esc(p.code)}</span> · ${esc(p.ward)} · ${esc(p.lga)} · ${esc(p.state)}`;
+  $('puActions').hidden = false;
+  if(p.lat && p.lng){ $('dirBtn').href = directionsUrl(p.lat, p.lng); $('dirBtn').hidden = false; }
+  syncSave();
+
+  /* headline */
+  let key = d.progress;
+  if(key === 'in_progress') key = d.stages.find(s => s.state === 'current')?.key === 'published' ? 'approved' : 'review';
+  const [title, text] = STATE_TEXT[key];
+  $('stateTitle').textContent = title;
+  $('stateText').textContent = text;
+  document.querySelector('.track-card').dataset.state = key;
+
+  /* stepper */
+  $('steps').innerHTML = d.stages.map((st, i) => {
+    let [t, x] = STEP_TEXT[st.key];
+    if(st.state === 'returned'){ t = 'Sent back for correction'; x = 'The official needs to correct the sheet and send it again.'; }
+    if(st.key === 'review' && st.state === 'current') x = 'An officer is checking it now.';
+    return `<li class="step ${st.state}"${st.state === 'current' ? ' aria-current="step"' : ''}>
+      <span class="step-dot">${stepDot(st, i + 1)}</span>
+      <div class="step-body">
+        <div class="step-title">${esc(t)} <span class="visually-hidden">${esc(stepState(st))}</span></div>
+        <p class="step-text">${esc(x)}</p>
+        ${st.at ? `<p class="step-time">${fmtDate(st.at)}</p>` : ''}
+      </div>
+    </li>`;
+  }).join('');
+  $('checkedAt').innerHTML = `Updated ${fmtDate(d.checked_at)}`;
+
+  /* figures, only once published */
+  $('result').innerHTML = d.result ? figures(d.result, p)
+    : emptyState('ballot', 'No figures yet', 'Figures are shown only after the result has been reviewed and published.', {compact: true});
+
+  $('puFacts').innerHTML = `
+    <dt>Registered voters</dt><dd class="num">${p.registered_voters ? Number(p.registered_voters).toLocaleString() : '—'}</dd>
+    <dt>Ward</dt><dd>${esc(p.ward)}</dd>
+    <dt>LGA</dt><dd>${esc(p.lga)}</dd>
+    <dt>State</dt><dd>${esc(p.state)}</dd>`;
+
+  if(!map){
+    map = makeMap('map');
+    if(p.lat && p.lng){ pin = dot(p.lat, p.lng, d.result ? MARKER_COLORS.published : MARKER_COLORS.default, 9).addTo(map); map.setView([p.lat, p.lng], 14); }
+  }
+  $('trackBody').hidden = false;
+  setTimeout(() => map.invalidateSize(), 0);
+}
+
+function figures(r, p){
+  const rows = Object.entries(r.parties || {}).map(([k, v]) => [k, Number(v) || 0]).sort((a, b) => b[1] - a[1]);
+  const total = rows.reduce((s, x) => s + x[1], 0) || 1;
+  const cast = (r.valid != null && r.rejected != null) ? Number(r.valid) + Number(r.rejected) : null;
+  const bars = rows.length ? `<div class="bars">${rows.map((x, i) => `
+      <div class="bar-row ${i === 0 ? 'lead' : ''}"><b>${esc(x[0])}</b>
+        <div class="bar-track"><div class="bar-fill" style="width:${(x[1] / total * 100).toFixed(1)}%;animation-delay:${i * 60}ms"></div></div>
+        <span class="r">${x[1].toLocaleString()}</span></div>`).join('')}</div>`
+    : '<p class="muted">No party figures were recorded.</p>';
+  return `
+    <div class="row" style="margin-bottom:20px">${pill('published')}<span class="small muted">${fmtDate(r.published_at)}</span></div>
+    ${bars}
+    <dl class="kv" style="margin-top:28px">
+      <dt>Valid votes</dt><dd class="num">${r.valid != null ? Number(r.valid).toLocaleString() : '—'}</dd>
+      <dt>Rejected votes</dt><dd class="num">${r.rejected != null ? Number(r.rejected).toLocaleString() : '—'}</dd>
+      <dt>Total cast</dt><dd class="num">${cast != null ? cast.toLocaleString() : '—'}</dd>
+    </dl>`;
+}
+
+async function load(){
+  let r;
+  try { r = await fetch('/api/public/polling-units/' + encodeURIComponent(CODE) + '/track', {cache: 'no-store'}); }
+  catch(e){ if(!unit) showMissing('Could not reach the server', 'Check your connection and reload the page.'); return; }
+  if(r.status === 404){ showMissing('Polling unit not found', 'Check the code, or find your polling unit from your voter card.'); return; }
+  if(!r.ok) return;
+  render(await r.json());
+}
+function showMissing(title, text){
+  $('puName').textContent = title;
+  $('missing').innerHTML = emptyState('search-x', 'Nothing to track here', text, {action: '<a class="btn" href="/">Find your polling unit</a>'});
+}
+
+/* save on this phone: only the unit, never personal details */
+function savedPU(){ try { return JSON.parse(localStorage.getItem('myPU') || 'null'); } catch(e){ return null; } }
+function syncSave(){
+  const on = unit && savedPU()?.code === unit.code, b = $('saveBtn');
+  b.setAttribute('aria-pressed', !!on);
+  b.querySelector('span').textContent = on ? 'Saved on this phone' : 'Save on this phone';
+  b.querySelector('use').setAttribute('href', on ? '#i-check' : '#i-pin');
+}
+$('saveBtn').addEventListener('click', () => {
+  if(!unit) return;
+  if(savedPU()?.code === unit.code){ localStorage.removeItem('myPU'); toast('Removed from this phone', 'info'); }
+  else { localStorage.setItem('myPU', JSON.stringify({code: unit.code, name: unit.name, ward: unit.ward, lga: unit.lga, state: unit.state})); toast('Saved on this phone'); }
+  syncSave();
+});
+$('shareBtn').addEventListener('click', async () => {
+  const url = location.href;
+  if(navigator.share){ try { await navigator.share({title: document.title, url}); } catch(e){} return; }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  catch(e){ toast('Could not copy the link', 'err'); }
+});
+
+/* refresh every minute while the page is in view */
+function startTimer(){ stopTimer(); timer = setInterval(load, 60000); }
+function stopTimer(){ if(timer) clearInterval(timer); timer = null; }
+document.addEventListener('visibilitychange', () => { if(document.hidden) stopTimer(); else { load(); startTimer(); } });
+load(); startTimer();
+</script>
+{% endblock %}

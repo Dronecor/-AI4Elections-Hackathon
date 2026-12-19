@@ -3,21 +3,59 @@
 {% block content %}
 <section class="page-head rise">
   <h1 class="title">Find your polling unit.</h1>
-  <p class="lede">See where to vote and the results published for your unit.</p>
+  <p class="lede">Use the details on your voter card, or look up any polling unit by area.</p>
 </section>
 
-<form class="tray search-tray rise rise-2" onsubmit="search();return false" role="search">
-  <select id="state" aria-label="State"><option value="">State</option></select>
-  <select id="lga" aria-label="LGA" disabled><option value="">LGA</option></select>
-  <select id="ward" aria-label="Ward" disabled><option value="">Any ward</option></select>
-  <input id="q" placeholder="Name or code" aria-label="Polling unit name or code" autocomplete="off"/>
-  <button class="btn" type="submit"><svg class="i"><use href="#i-search"/></svg>Search</button>
-</form>
+<div id="savedPU" class="saved-pu rise" hidden></div>
 
-<div class="split rise rise-3">
+<div class="seg finder-tabs rise rise-2" role="tablist" aria-label="How to find your polling unit">
+  <button type="button" role="tab" id="tab-card" aria-controls="pane-card" aria-selected="true" class="on">Use my voter card</button>
+  <button type="button" role="tab" id="tab-area" aria-controls="pane-area" aria-selected="false" tabindex="-1">Search by area</button>
+</div>
+
+<div class="split finder rise rise-3">
   <div>
-    <div id="resultsMeta" class="small muted" style="min-height:20px;margin-bottom:8px"></div>
-    <div id="results"></div>
+    <div id="pane-card" role="tabpanel" aria-labelledby="tab-card">
+      <form id="lookup" class="lookup" novalidate>
+        <label class="field"><span>Surname</span>
+          <input id="lkSurname" autocomplete="family-name" maxlength="60" required/>
+        </label>
+        <fieldset class="choice">
+          <legend>Confirm it with</legend>
+          <label><input type="radio" name="by" value="vin" checked/><span>VIN</span></label>
+          <label><input type="radio" name="by" value="dob"/><span>Date of birth</span></label>
+        </fieldset>
+        <div id="byVin">
+          <label class="field"><span>Voter identification number (VIN)</span>
+            <input id="lkVin" class="mono" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="12A3B 45678 90123 4567" aria-describedby="vinHint"/>
+          </label>
+          <p id="vinHint" class="hint">19 letters and numbers, printed after “VIN” on the front of your voter card.</p>
+        </div>
+        <div id="byDob" class="fields-2" hidden>
+          <label class="field"><span>Date of birth</span><input id="lkDob" type="date" min="1900-01-01" autocomplete="bday"/></label>
+          <label class="field"><span>State</span><select id="lkState"><option value="">Choose your state</option></select></label>
+        </div>
+        <p id="lkError" class="field-error" role="alert" hidden></p>
+        <div class="row lookup-actions">
+          <button class="btn" type="submit" id="lkGo"><svg class="i"><use href="#i-search"/></svg>Find my polling unit</button>
+          <button class="link-btn" type="button" id="lkDemo">Try a demo voter</button>
+        </div>
+        <p class="small muted">This prototype searches a made-up voter register. What you type is used for this search only and is not saved.</p>
+      </form>
+      <div id="lookupResult" aria-live="polite"></div>
+    </div>
+
+    <div id="pane-area" role="tabpanel" aria-labelledby="tab-area" hidden>
+      <form class="tray area-tray" onsubmit="search();return false" role="search">
+        <select id="state" aria-label="State"><option value="">State</option></select>
+        <select id="lga" aria-label="LGA" disabled><option value="">LGA</option></select>
+        <select id="ward" aria-label="Ward" disabled><option value="">Any ward</option></select>
+        <input id="q" placeholder="Name or code" aria-label="Polling unit name or code" autocomplete="off"/>
+        <button class="btn" type="submit"><svg class="i"><use href="#i-search"/></svg>Search</button>
+      </form>
+      <div id="resultsMeta" class="small muted" style="min-height:20px;margin:16px 0 8px"></div>
+      <div id="results"></div>
+    </div>
   </div>
   <div class="map-sticky"><div id="map" class="map"></div></div>
 </div>
@@ -52,7 +90,7 @@ $('results').innerHTML=emptyState('pin','Start with your state','Or search by po
 
 async function loadStates(){
   const states=await fetch('/api/polling-units/meta/states').then(r=>r.json());
-  states.forEach(st=>$('state').add(new Option(st, st)));
+  states.forEach(st=>{ $('state').add(new Option(st, st)); $('lkState').add(new Option(st, st)); });
   const [a,f,p]=await Promise.all([
     fetch('/api/public/announcements').then(r=>r.json()).catch(()=>[]),
     fetch('/api/public/faqs').then(r=>r.json()).catch(()=>[]),
@@ -132,11 +170,155 @@ function plotMarkers(data){
     if(!p.lat||!p.lng) return;
     const m=dot(p.lat,p.lng).addTo(map);
     m.bindPopup(`<div class="pop-title">${esc(p.name)}</div><div class="pop-sub">${esc(p.code)} · ${esc(p.lga)}</div>
-      <div class="pop-actions"><button class="btn sm" onclick="openPUDetail('${esc(p.code)}')">Details</button><a class="btn sm secondary" href="${directionsUrl(p.lat,p.lng)}" target="_blank" rel="noopener">Directions</a></div>`);
+      <div class="pop-actions"><button class="btn sm" onclick="openPUDetail('${esc(p.code)}')">Details</button><a class="btn sm secondary" href="/track/${encodeURIComponent(p.code)}">Track</a></div>`);
     markers.push(m);
   });
   if(markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2), {maxZoom:12});
 }
+
+/* ---- tabs: voter card | area ---- */
+const TABS=['card','area'];
+function showTab(name, focus){
+  TABS.forEach(t=>{
+    const b=$('tab-'+t), on=t===name;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex=on?0:-1;
+    $('pane-'+t).hidden=!on;
+  });
+  if(focus) $('tab-'+name).focus();
+  history.replaceState(null,'', name==='area' ? '#area' : location.pathname);
+  setTimeout(()=>map.invalidateSize(), 0);
+}
+TABS.forEach((t,i)=>{
+  $('tab-'+t).addEventListener('click', ()=>showTab(t));
+  $('tab-'+t).addEventListener('keydown', e=>{
+    const k={ArrowRight:1, ArrowLeft:-1}[e.key];
+    if(k){ e.preventDefault(); showTab(TABS[(i+k+TABS.length)%TABS.length], true); }
+    if(e.key==='Home'){ e.preventDefault(); showTab(TABS[0], true); }
+    if(e.key==='End'){ e.preventDefault(); showTab(TABS[TABS.length-1], true); }
+  });
+});
+if(location.hash==='#area') showTab('area');
+
+/* ---- find my polling unit from the voter card ---- */
+const DEMO_VOTERS=[
+  {surname:'Okafor', vin:'34B7D 20586 14397 0621'},
+  {surname:'Bello', vin:'70A3C 44291 80566 2318'},
+  {surname:'Adeyemi', dob:'1994-03-21', state:'Lagos'},
+];
+let demoIdx=0;
+const lookupBy=()=>document.querySelector('input[name=by]:checked').value;
+function setBy(by){
+  document.querySelector(`input[name=by][value=${by}]`).checked=true;
+  $('byVin').hidden = by!=='vin'; $('byDob').hidden = by!=='dob';
+}
+document.querySelectorAll('input[name=by]').forEach(r=>r.addEventListener('change', ()=>{ setBy(lookupBy()); clearLookupError(); }));
+$('lkDob').max=new Date().toISOString().slice(0,10);
+/* group the VIN as it is printed on the card: 5 5 5 4 */
+$('lkVin').addEventListener('input', e=>{
+  const el=e.target, raw=el.value.toUpperCase().replace(/[^0-9A-Z]/g,'').slice(0,19);
+  const grouped=raw.replace(/^(.{5})(.{1,5})?(.{1,5})?(.{1,4})?$/, (m,...g)=>g.slice(0,4).filter(Boolean).join(' '));
+  if(el.value!==grouped) el.value=grouped;
+});
+['lkSurname','lkVin','lkDob','lkState'].forEach(id=>$(id).addEventListener('input', clearLookupError));
+
+function lookupError(msg, field){
+  $('lkError').textContent=msg; $('lkError').hidden=false;
+  document.querySelectorAll('#lookup [aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));
+  if(field){ $(field).setAttribute('aria-invalid','true'); $(field).focus(); }
+}
+function clearLookupError(){
+  $('lkError').hidden=true;
+  document.querySelectorAll('#lookup [aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));
+}
+
+$('lkDemo').addEventListener('click', ()=>{
+  const d=DEMO_VOTERS[demoIdx++ % DEMO_VOTERS.length];
+  $('lkSurname').value=d.surname;
+  if(d.vin){ setBy('vin'); $('lkVin').value=d.vin; }
+  else { setBy('dob'); $('lkDob').value=d.dob; $('lkState').value=d.state; }
+  clearLookupError();
+  $('lkGo').focus();
+});
+
+$('lookup').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const surname=$('lkSurname').value.trim(), by=lookupBy();
+  const body={surname};
+  if(surname.length<2) return lookupError('Enter your surname as it is on your voter card','lkSurname');
+  if(by==='vin'){
+    const vin=$('lkVin').value.replace(/\s/g,'');
+    if(vin.length!==19) return lookupError('A VIN has 19 letters and numbers','lkVin');
+    body.vin=vin;
+  } else {
+    if(!$('lkDob').value) return lookupError('Enter your date of birth','lkDob');
+    if(!$('lkState').value) return lookupError('Choose the state where you registered','lkState');
+    body.dob=$('lkDob').value; body.state=$('lkState').value;
+  }
+  const btn=$('lkGo'); btn.disabled=true;
+  let r;
+  try{
+    r=await fetch('/api/public/find-my-polling-unit', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  }catch(err){ btn.disabled=false; return lookupError('Could not reach the server'); }
+  btn.disabled=false;
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok){
+    const msg=typeof data.detail==='string' ? data.detail : 'Check your details and try again';
+    return lookupError(msg, r.status===409 ? 'lkSurname' : null);
+  }
+  showLookupResult(data);
+});
+
+function showLookupResult(data){
+  const p=data.polling_unit;
+  $('lookup').hidden=true;
+  $('lookupResult').innerHTML=`
+    <article class="pu-card" tabindex="-1">
+      <div class="pu-card-head"><span class="eyebrow">Your polling unit</span><span class="pu-code mono">${esc(p.code)}</span></div>
+      <h2 class="pu-name">${esc(p.name)}</h2>
+      <p class="pu-place">${esc(p.ward)} · ${esc(p.lga)} · ${esc(p.state)}</p>
+      <p class="pu-who">${icon('ok')}<span>Registered to ${esc(data.voter.name)}</span></p>
+      <div class="row pu-actions">
+        <a class="btn" href="/track/${encodeURIComponent(p.code)}">${icon('pulse')}Track this polling unit</a>
+        ${p.lat&&p.lng?`<a class="btn secondary" href="${directionsUrl(p.lat,p.lng)}" target="_blank" rel="noopener">${icon('nav')}Get directions</a>`:''}
+        <button class="btn secondary" type="button" id="saveBtn" aria-pressed="false" onclick="toggleSave()">${icon('pin')}<span>Save on this phone</span></button>
+      </div>
+      <p class="small muted pu-notme">Not you? <button class="link-btn" type="button" onclick="resetLookup()">Check your details and search again</button></p>
+    </article>`;
+  window._found=p;
+  syncSaveBtn();
+  plotMarkers([p]);
+  if(p.lat&&p.lng) map.setView([p.lat,p.lng],14);
+  $('lookupResult').querySelector('.pu-card').focus({preventScroll:true});
+}
+function resetLookup(){
+  $('lookupResult').innerHTML=''; $('lookup').hidden=false; window._found=null; $('lkSurname').focus();
+}
+
+/* ---- the polling unit saved on this phone (no personal details, just the unit) ---- */
+function savedPU(){ try{ return JSON.parse(localStorage.getItem('myPU')||'null'); }catch(e){ return null; } }
+function toggleSave(){
+  const p=window._found; if(!p) return;
+  const cur=savedPU();
+  if(cur && cur.code===p.code){ localStorage.removeItem('myPU'); toast('Removed from this phone','info'); }
+  else { localStorage.setItem('myPU', JSON.stringify({code:p.code, name:p.name, ward:p.ward, lga:p.lga, state:p.state})); toast('Saved on this phone'); }
+  syncSaveBtn(); renderSaved();
+}
+function syncSaveBtn(){
+  const b=$('saveBtn'); if(!b||!window._found) return;
+  const on=savedPU()?.code===window._found.code;
+  b.setAttribute('aria-pressed', on);
+  b.querySelector('span').textContent = on ? 'Saved on this phone' : 'Save on this phone';
+  b.querySelector('use').setAttribute('href', on ? '#i-check' : '#i-pin');
+}
+function renderSaved(){
+  const s=savedPU(), el=$('savedPU');
+  if(!s){ el.hidden=true; el.innerHTML=''; return; }
+  el.hidden=false;
+  el.innerHTML=`<div class="saved-main">${icon('pin')}<div><div class="small muted">Saved on this phone</div>
+      <div class="saved-name">${esc(s.name)} <span class="mono small muted">${esc(s.code)}</span></div></div></div>
+    <a class="btn sm" href="/track/${encodeURIComponent(s.code)}">${icon('pulse')}Track</a>`;
+}
+renderSaved();
 
 /* ---- polling unit panel ---- */
 async function openPUDetail(code){
@@ -161,7 +343,10 @@ async function openPUDetail(code){
         <dt>LGA</dt><dd>${esc(p.lga)}</dd>
         <dt>State</dt><dd>${esc(p.state)}</dd>
       </dl>
-      ${p.lat&&p.lng?`<a class="btn secondary sm" style="margin-top:20px" href="${directionsUrl(p.lat,p.lng)}" target="_blank" rel="noopener">${icon('nav')}Get directions</a>`:''}
+      <div class="row" style="margin-top:20px">
+        <a class="btn sm" href="/track/${encodeURIComponent(p.code)}">${icon('pulse')}Track this polling unit</a>
+        ${p.lat&&p.lng?`<a class="btn secondary sm" href="${directionsUrl(p.lat,p.lng)}" target="_blank" rel="noopener">${icon('nav')}Get directions</a>`:''}
+      </div>
     </div>
     <div class="drawer-section"><h3>Result</h3>${resultHtml}</div>`);
 }

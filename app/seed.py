@@ -46,6 +46,15 @@ def seed():
             db.add(User(email="senior@resulttrail.ng", password_hash=hash_password("Senior123!"), full_name="Senior Reviewer", role="senior", is_verified_official=True))
         db.commit()
         print("Seed done")
+        # made-up voter register for the polling-unit finder
+        try:
+            from app.seed_voters import seed_voters
+            n = seed_voters(db)
+            if n:
+                print(f"Seeded {n} demo voters")
+        except Exception as e:
+            db.rollback()
+            print(f"Voter seed skipped: {e}")
         # idempotent demo seed for RT-001..RT-008 (FK-correct, labeled synthetic)
         try:
             from app.seed_demo import seed_demo as _seed_demo
