@@ -20,6 +20,7 @@ from app.routers import submissions as sub_router
 from app.routers import public as public_router
 from app.routers import flags as flags_router
 from app.routers import admin_results as admin_results_router
+from app.routers import voters as voters_router
 from app.models import User
 from app.auth import get_current_user
 
@@ -57,6 +58,7 @@ app.include_router(sub_router.router)
 app.include_router(public_router.router)
 app.include_router(flags_router.router)
 app.include_router(admin_results_router.router)
+app.include_router(voters_router.router)
 
 # Legacy AI demo endpoint kept at /api/results/upload (from earlier)
 from ai4elections.pipeline import run_pipeline
@@ -106,6 +108,10 @@ def health():
 @app.get("/", response_class=HTMLResponse)
 def voter_page(request: Request):
     return templates.TemplateResponse(request=request, name="voter.html", context={"request": request})
+
+@app.get("/track/{code}", response_class=HTMLResponse)
+def track_page(code: str, request: Request):
+    return templates.TemplateResponse(request=request, name="track.html", context={"request": request, "code": code})
 
 @app.get("/official", response_class=HTMLResponse)
 def official_page(request: Request):

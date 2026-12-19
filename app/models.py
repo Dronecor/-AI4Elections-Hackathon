@@ -67,6 +67,22 @@ class PollingUnit(Base):
     lng = Column(Float)
 
 
+class Voter(Base):
+    """Demo voter register for the polling-unit finder.
+
+    Every record is made up (see app/seed_voters.py). The real register belongs to INEC and
+    is personal data under the Nigeria Data Protection Act 2023; it is never loaded here.
+    """
+    __tablename__ = "voter_register"
+    id = Column(Integer, primary_key=True, index=True)
+    vin = Column(String(19), unique=True, index=True, nullable=False)   # Voter Identification Number on the PVC
+    surname = Column(String, index=True, nullable=False)
+    other_names = Column(String)
+    dob = Column(String, index=True)            # YYYY-MM-DD
+    state = Column(String, index=True)          # state of registration
+    pu_id = Column(Integer, ForeignKey("polling_units.id"), nullable=False, index=True)
+
+
 class Election(Base):
     __tablename__ = "elections"
     id = Column(Integer, primary_key=True, index=True)
